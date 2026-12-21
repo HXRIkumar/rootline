@@ -3,6 +3,8 @@ package evidencetest
 
 import (
 	"database/sql"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,24 +12,37 @@ import (
 	"github.com/HXRIkumar/rootline/internal/evidence"
 )
 
-// Build writes a small made-up incident: a config edit, a bad rollout and a failing call.
+// Build writes the incident to a temporary folder and opens it: a config edit, a bad rollout and a
+// failing call, with background noise around them.
 func Build(t testing.TB) *evidence.Store {
 	t.Helper()
 	root := t.TempDir()
-	dir := filepath.Join(root, "inc-1")
-	if err := os.Mkdir(dir, 0o755); err != nil {
+	if err := Write(root); err != nil {
 		t.Fatal(err)
+	}
+	s := evidence.NewStore(root)
+	t.Cleanup(func() { _ = s.Close() })
+	return s
+}
+
+// Write saves the incident as root/inc-1.
+func Write(root string) (err error) {
+	dir := filepath.Join(root, "inc-1")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
 	}
 	db, err := sql.Open("duckdb", "")
 	if err != nil {
-		t.Fatal(err)
+		return err
 	}
-	defer func() { _ = db.Close() }()
+	defer func() { err = errors.Join(err, db.Close()) }()
 	db.SetMaxOpenConns(1)
 	exec := func(q string) {
-		t.Helper()
-		if _, err := db.Exec(q); err != nil {
-			t.Fatalf("%v\n%s", err, q)
+		if err != nil {
+			return
+		}
+		if _, e := db.Exec(q); e != nil {
+			err = fmt.Errorf("%w\n%s", e, q)
 		}
 	}
 	for _, name := range evidence.Tables {
@@ -79,7 +94,5 @@ func Build(t testing.TB) *evidence.Store {
 	for _, name := range evidence.Tables {
 		exec("copy " + name + " to '" + filepath.Join(dir, name+".parquet") + "' (format parquet)")
 	}
-	s := evidence.NewStore(root)
-	t.Cleanup(func() { _ = s.Close() })
-	return s
+	return err
 }

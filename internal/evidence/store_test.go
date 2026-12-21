@@ -190,3 +190,23 @@ func TestRowsWithMissingFieldsStillReadable(t *testing.T) {
 		}
 	}
 }
+
+func TestSavedIncidentsBecomeSignalsAgain(t *testing.T) {
+	signals, err := evidencetest.Build(t).Signals(context.Background(), "inc-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var titles []string
+	for i, s := range signals {
+		titles = append(titles, s.GetTitle()+" "+s.GetNamespace()+" "+s.GetObject())
+		if i > 0 && s.GetAt().AsTime().Before(signals[i-1].GetAt().AsTime()) {
+			t.Error("signals are out of order")
+		}
+	}
+	got := strings.Join(titles, "\n")
+	for _, want := range []string{"rolled shop Deployment/web", "BackOff shop Pod/cart-1", "edited shop ConfigMap/flags", "HighErrors shop"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+}
