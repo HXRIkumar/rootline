@@ -7,6 +7,7 @@ option go_package = "github.com/HXRIkumar/rootline/gen/rootline/v1;rootlinev1";
 // Read-only evidence about one incident. The same tools are offered to agents over MCP.
 service EvidenceService {
   rpc ListIncidents(ListIncidentsRequest) returns (ListIncidentsResponse);
+  rpc Timeline(TimelineRequest) returns (TimelineResponse);
   rpc Alerts(AlertsRequest) returns (AlertsResponse);
   rpc Events(EventsRequest) returns (EventsResponse);
   rpc Objects(ObjectsRequest) returns (ObjectsResponse);
@@ -35,6 +36,13 @@ message Result {
 message ListIncidentsRequest {}
 message ListIncidentsResponse {
   repeated string incidents = 1;
+}
+
+message TimelineRequest {
+  string incident = 1;
+}
+message TimelineResponse {
+  Result result = 1;
 }
 
 message AlertsRequest {

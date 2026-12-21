@@ -35,10 +35,12 @@ func Build(t testing.TB) *evidence.Store {
 	}
 	exec(`insert into alerts values
 		('s1', '2026-01-01 10:05:00+00', 'firing', 'HighErrors', 'critical', 'shop', 'web', 'errors 5%', '{}'),
-		('s2', '2026-01-01 10:05:00+00', 'firing', 'HighErrors', 'critical', 'shop', 'web', 'errors 9%', '{}'),
+		('s2', '2026-01-01 10:07:00+00', 'firing', 'HighErrors', 'critical', 'shop', 'web', 'errors 9%', '{}'),
 		('s2', '2026-01-01 10:01:00+00', 'firing', 'Chatty', 'info', 'shop', null, 'noise', '{}')`)
 	exec(`insert into events values
 		('2026-01-01 10:00:00', 'shop', 'Pulled', 'image pulled', 'Normal', 1, 'Pod', 'cart-1', 'kubelet'),
+		('2026-01-01 10:03:30', 'ops', 'Updated', 'applied', 'Normal', 1, 'Throttle', 'slow-web-a1b2c', 'operator'),
+		('2026-01-01 10:03:40', 'ops', 'Updated', 'applied', 'Normal', 1, 'Throttle', 'slow-web-d3e4f', 'operator'),
 		('2026-01-01 10:02:00', 'shop', 'BackOff', 'restarting 1 of 5', 'Warning', 3, 'Pod', 'cart-1', 'kubelet'),
 		('2026-01-01 10:03:00', 'shop', 'BackOff', 'restarting 2 of 5', 'Warning', 9, 'Pod', 'cart-1', 'kubelet')`)
 	exec(`insert into objects values
@@ -68,6 +70,10 @@ func Build(t testing.TB) *evidence.Store {
 	for _, name := range []string{"alerts", "events", "logs", "traces", "metrics", "objects"} {
 		exec("insert into " + name + " select t.* from (select 1) left join " + name + " t on false")
 	}
+	exec(`insert into traces select timestamp '2026-01-01 10:00:00' + interval (i) minute, 'p' || i, 'p', '', 'Poll', 'Client', 'poller',
+		3, case when i % 2 = 0 then 'Error' else 'Unset' end, '', null, null from range(10) r(i)`)
+	exec(`insert into traces select timestamp '2026-01-01 10:00:00' + interval (i * 9) minute, 'w' || i, 'w', '', 'Watch', 'Client', 'watcher',
+		600000, 'Error', 'deadline exceeded', null, null from range(2) r(i)`)
 	exec(`insert into metrics select timestamp '2026-01-01 10:00:00' + interval (i) minute, 'memory', case when i < 6 then 10 else 100 end, 'pod', 'cart-1', 'shop', null, null, null, null from range(10) r(i)`)
 	exec(`insert into metrics select timestamp '2026-01-01 10:00:00' + interval (i) minute, 'cpu', 1, 'pod', 'cart-1', 'shop', null, null, null, null from range(10) r(i)`)
 	for _, name := range evidence.Tables {

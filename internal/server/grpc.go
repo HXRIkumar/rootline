@@ -48,6 +48,11 @@ func (g GRPC) ListIncidents(context.Context, *pb.ListIncidentsRequest) (*pb.List
 	return &pb.ListIncidentsResponse{Incidents: names}, fail(err)
 }
 
+func (g GRPC) Timeline(ctx context.Context, q *pb.TimelineRequest) (*pb.TimelineResponse, error) {
+	r, err := g.Store.Timeline(ctx, q.GetIncident())
+	return &pb.TimelineResponse{Result: result(r)}, fail(err)
+}
+
 func (g GRPC) Alerts(ctx context.Context, q *pb.AlertsRequest) (*pb.AlertsResponse, error) {
 	r, err := g.Store.Alerts(ctx, q.GetIncident())
 	return &pb.AlertsResponse{Result: result(r)}, fail(err)

@@ -62,6 +62,8 @@ func MCP(store *evidence.Store) http.Handler {
 
 func newMCP(store *evidence.Store, incident string) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "rootline-evidence", Version: "0.1.0"}, nil)
+	add(s, "timeline", "Changes, alerts, warnings and new failures in time order, oldest first. Start here.",
+		func(ctx context.Context, _ none) (evidence.Result, error) { return store.Timeline(ctx, incident) })
 	add(s, "alerts", "Alerts that fired, most severe first. Alerts show symptoms, not causes.",
 		func(ctx context.Context, _ none) (evidence.Result, error) { return store.Alerts(ctx, incident) })
 	add(s, "events", "Kubernetes events, grouped, warnings first.",
