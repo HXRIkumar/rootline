@@ -12,15 +12,18 @@ func (s *Store) Alerts(ctx context.Context, name string) (Result, error) {
 		return Result{}, err
 	}
 	lines, err := in.query(ctx, textRow, `
-		select format('{} severity={} namespace={} {} active since {}, seen in {} of {} checks: {}',
+		select format('{} severity={} namespace={}{}{} active since {}{}, seen in {} of {} checks: {}',
 		              coalesce(name, 'unnamed alert'), coalesce(severity, '-'), coalesce(namespace, '-'),
-		              case when service is null then '' else 'service=' || service end,
+		              coalesce(' service=' || service, ''), coalesce(' pod=' || pod, ''),
 		              coalesce(strftime(min(active_at)::timestamp, '%H:%M:%S'), '-'),
+		              case when count(distinct active_at) < 2 then '' else
+		                format(', cleared and fired again {} times, latest from {}', count(distinct active_at) - 1,
+		                       strftime(max(active_at)::timestamp, '%H:%M:%S')) end,
 		              count(distinct snapshot), (select count(distinct snapshot) from alerts),
 		              coalesce(arg_max(description, snapshot), ''))
-		from alerts group by name, severity, namespace, service
+		from (select *, labels::json->>'$.pod' pod from alerts) group by name, severity, namespace, service, pod
 		order by case severity when 'critical' then 0 when 'warning' then 1 else 2 end,
-		         min(active_at) nulls last, name, namespace, service`)
+		         max(active_at) desc nulls last, name, namespace, service, pod`)
 	if err != nil {
 		return Result{}, err
 	}
@@ -96,7 +99,8 @@ func (s *Store) Logs(ctx context.Context, name string, q LogsQuery) (Result, err
 	if err != nil {
 		return Result{}, err
 	}
-	return in.result("log", lines, len(lines), "narrow by service, pod or contains"), nil
+	lines, err = in.withCoverage(ctx, "logs", lines)
+	return in.result("log", lines, len(lines), "narrow by service, pod or contains"), err
 }
 
 // operations measures each traced operation early and late in the recording, and says how its failures
@@ -110,9 +114,11 @@ const operations = `
 	slots as (
 		select service, span_name, kind, date_trunc('minute', ts) slot, count(*) filter (bad) bad from spans group by all
 	),
-	surge as ( -- the first minute with at least half as many failures as the worst minute
-		select service, span_name, kind, min(slot) surge_at from (
-			select *, max(bad) over (partition by service, span_name, kind) worst from slots
+	surge as ( -- the first minute with at least half as many failures as the worst minute. Failures
+		-- while the system started up are skipped when there are later ones to choose from.
+		select service, span_name, kind, coalesce(min(slot) filter (settled), min(slot)) surge_at from (
+			select *, max(bad) over (partition by service, span_name, kind, settled) worst from (
+				select slots.*, slot >= lo + (hi - lo) / 3 settled from slots, window_)
 		) where bad > 0 and bad * 2 >= worst group by all
 	),
 	measured as (
@@ -157,7 +163,8 @@ func (s *Store) Traces(ctx context.Context, name, service string, errorsOnly boo
 	if err != nil {
 		return Result{}, err
 	}
-	return in.result("trace", lines, len(lines), "narrow by service, or errors only"), nil
+	lines, err = in.withCoverage(ctx, "traces", lines)
+	return in.result("trace", lines, len(lines), "narrow by service, or errors only"), err
 }
 
 // ServiceCall is one edge of the service map.
@@ -198,7 +205,8 @@ func (s *Store) ServiceMap(ctx context.Context, name string) (Result, []ServiceC
 	if err != nil {
 		return Result{}, nil, err
 	}
-	return in.result("map", lines, len(lines), "quieter calls are left out"), calls, nil
+	lines, err = in.withCoverage(ctx, "traces", lines)
+	return in.result("map", lines, len(lines), "quieter calls are left out"), calls, err
 }
 
 // Metrics compares the first and last third of the incident and lists the biggest movers.
