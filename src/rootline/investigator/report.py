@@ -55,6 +55,7 @@ class Report(BaseModel):
     causes: list[Cause]
     not_causes: str
     proposed_fix: str
+    escalated: bool = False  # the first agent wasn't confident, so the whole team looked at it
     invented_evidence: list[str] = []  # citations the tool server never issued, removed below
 
     @property

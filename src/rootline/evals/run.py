@@ -17,12 +17,12 @@ from pathlib import Path
 from openai import APIConnectionError, RateLimitError
 
 from rootline.evals.score import DEV, Answer, load_answers, score
-from rootline.investigator.graph import investigate, single_agent
+from rootline.investigator.graph import investigate, single_agent, team
 from rootline.investigator.report import Report
 from rootline.llm import BudgetExceeded, Ledger, Luna
 from rootline.tools import connect
 
-SYSTEMS = {"rootline": investigate, "single agent": single_agent}
+SYSTEMS = {"rootline": investigate, "team only": team, "single agent": single_agent}
 
 
 async def run_once(system: str, incident: int, run: int, ledger: Ledger, effort: str) -> dict:
@@ -42,7 +42,11 @@ async def run_once(system: str, incident: int, run: int, ledger: Ledger, effort:
         row["retry"] = repr(_first(group))[:200]
     except* Exception as group:  # a crash of ours counts as a wrong answer, never as a missing one
         row["error"] = repr(_first(group))[:300]
-    row |= {"seconds": round(time.perf_counter() - started, 1), "usd": round(model.usage.usd, 6)}
+    row |= {
+        "seconds": round(time.perf_counter() - started, 1),
+        "waited": round(model.usage.waited, 1),
+        "usd": round(model.usage.usd, 6),
+    }
     return row
 
 
@@ -100,8 +104,12 @@ def summarise(rows: list[dict], answers: dict[int, Answer]) -> dict:
         "right_when_sure": statistics.fmean(g["right"] for g in sure) if sure else None,
         "evidence_real": sum(g["real"] for g in flat) / cited if cited else None,
         "evidence_relevant": sum(g["relevant"] for g in flat) / cited if cited else None,
+        "escalated": statistics.fmean(bool(r.get("report", {}).get("escalated")) for r in rows),
         "usd_mean": statistics.fmean(r["usd"] for r in rows),
-        "seconds_median": statistics.median(r["seconds"] for r in rows),
+        # Time spent waiting for a shared rate limit says nothing about the investigator.
+        "seconds_median": statistics.median(
+            [r["seconds"] for r in rows if not r.get("waited")] or [r["seconds"] for r in rows]
+        ),
         "by_incident": right,
     }
 
