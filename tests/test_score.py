@@ -52,6 +52,12 @@ def test_similar_names_do_not_match():
     assert ANSWER.match(Entity("Service", "cartography", "shop")) is None
 
 
+def test_a_fact_is_relevant_if_it_names_something_in_the_answer():
+    assert ANSWER.mentions("cart -> db calls=3 errors=2")
+    assert ANSWER.mentions("Warning BackOff shop/Pod/cart-7f x3")
+    assert not ANSWER.mentions("KubeSchedulerDown severity=critical namespace=-")
+
+
 def test_only_requested_answers_are_loaded(tmp_path):
     good = "groups: [{id: a, kind: Pod, name: x, root_cause: true}]"
     file = tmp_path / "a.jsonl"
