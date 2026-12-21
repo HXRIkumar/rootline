@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	. "github.com/HXRIkumar/rootline/internal/evidence"
 	"github.com/HXRIkumar/rootline/internal/evidence/evidencetest"
@@ -208,5 +209,15 @@ func TestSavedIncidentsBecomeSignalsAgain(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}
+	}
+}
+
+func TestServiceCallsPerPeriod(t *testing.T) {
+	windows, err := evidencetest.Build(t).ServiceCalls(context.Background(), "inc-1", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(windows) != 2 || windows[0].End.Format(time.TimeOnly) != "10:01:00" || windows[1].Calls[0].Errors != 1 {
+		t.Errorf("got %+v", windows)
 	}
 }
