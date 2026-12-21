@@ -39,6 +39,9 @@ func TestTheMostTellingFactComesFirst(t *testing.T) {
 	first(t, r, err, "HighErrors", "since 10:05:00", "2 of 2", "errors 9%")
 	r, err = s.Events(ctx, "inc-1", EventsQuery{})
 	first(t, r, err, "Warning BackOff", "Pod/cart-1", "x9") // both messages are one fact
+	if strings.Contains(all(r), "-/-/-") {
+		t.Errorf("an event with no object and no message was shown:\n%s", all(r))
+	}
 	r, err = s.Logs(ctx, "inc-1", LogsQuery{})
 	first(t, r, err, "connection refused")
 	if !strings.Contains(all(r), "x2 10:02:00-10:02:01") {
@@ -47,7 +50,7 @@ func TestTheMostTellingFactComesFirst(t *testing.T) {
 	r, err = s.Objects(ctx, "inc-1", "pod", "", "")
 	first(t, r, err, "cart-1", "OOMKilled", "restarts=7")
 	r, err = s.Traces(ctx, "inc-1", "cart", true)
-	first(t, r, err, "cart.Get", "error rate 0.0% -> 100.0%", "no memory")
+	first(t, r, err, "cart.Get", "error rate 0.0% -> 100.0%", "failures surge from 10:09", "no memory")
 	r, err = s.Metrics(ctx, "inc-1", "cart", "")
 	first(t, r, err, "memory", "early avg 10", "late avg 100")
 }
@@ -62,13 +65,19 @@ func TestServiceMap(t *testing.T) {
 
 func TestChangesShowEditsAndRollouts(t *testing.T) {
 	r, err := evidencetest.Build(t).Changes(context.Background(), "inc-1", "shop")
-	first(t, r, err, "edited shop/ConfigMap/flags by 10:04:00", "a: off, => a: on,")
+	first(t, r, err, "edited shop/ConfigMap/flags between 10:01:30 and 10:04:00", "a: off, => a: on,")
 	got := all(r)
 	if !strings.Contains(got, "rolled out shop/Deployment/web") || !strings.Contains(got, "web:1 => web:2") {
 		t.Errorf("rollout missing:\n%s", got)
 	}
 	if !strings.Contains(got, "data.c.json.a.on: false => true") || strings.Contains(got, "c.json.b") {
 		t.Errorf("a setting inside a JSON file was not compared by value:\n%s", got)
+	}
+	if !strings.Contains(got, "restarted shop/Deployment/api at 01-01 10:02:00 without changing its settings") {
+		t.Errorf("a plain restart was not reported as one:\n%s", got)
+	}
+	if strings.Contains(got, "ReplicaSet/api") || strings.Contains(got, "restartedAt") {
+		t.Errorf("one restart was reported more than once:\n%s", got)
 	}
 	if strings.Contains(got, "resourceVersion") || strings.Contains(got, "b: 1") {
 		t.Errorf("unchanged or bookkeeping lines reported:\n%s", got)

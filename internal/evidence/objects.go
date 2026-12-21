@@ -13,7 +13,7 @@ import (
 )
 
 type version struct {
-	ts                    time.Time
+	ts, seen              time.Time // first and last time this version was recorded
 	kind, namespace, name string
 	body                  map[string]any
 }
@@ -30,23 +30,31 @@ func (v version) created() time.Time {
 	return t
 }
 
-// versions loads the distinct recorded versions of matching objects, oldest first.
+// versions loads the recorded versions of matching objects, oldest first. Identical consecutive
+// recordings are one version.
 func (in *incident) versions(ctx context.Context, where string, args ...any) ([]version, error) {
 	rows, err := in.db.QueryContext(ctx, `
-		select min(ts), kind, coalesce(namespace, ''), name, body from objects
+		select ts, kind, coalesce(namespace, '') ns, name, body from objects
 		where kind is not null and name is not null and ts is not null and `+where+`
-		group by kind, namespace, name, body order by 2, 3, 4, 1`, args...)
+		order by kind, ns, name, ts, body`, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
 	var out []version
+	var last string
 	for rows.Next() {
 		var v version
 		var body string
 		if err := rows.Scan(&v.ts, &v.kind, &v.namespace, &v.name, &body); err != nil {
 			return nil, err
 		}
+		v.seen = v.ts
+		if n := len(out); n > 0 && last == body && out[n-1].ref() == v.ref() {
+			out[n-1].seen = v.ts
+			continue
+		}
+		last = body
 		if err := json.Unmarshal([]byte(body), &v.body); err != nil {
 			return nil, fmt.Errorf("%s: %w", v.ref(), err)
 		}
@@ -194,7 +202,12 @@ var noisy = map[string]bool{"Lease": true, "Event": true, "Endpoints": true, "En
 // derived kinds are created by other objects, so a new one is not a change somebody made.
 var derived = map[string]bool{"Pod": true, "ReplicaSet": true, "ControllerRevision": true, "PersistentVolume": true, "VolumeAttachment": true}
 
-// Changes lists edits to settings, rollouts and the newest objects, most telling first.
+const restarted = "metadata.annotations.kubectl.kubernetes.io/restartedAt"
+
+// Changes lists edits to settings, rollouts, restarts and the newest objects, latest first.
+//
+// Objects are recorded every few minutes, so an edit is only known to lie between two recordings. The
+// range is always given: a single time would make a cause look later than its symptoms.
 func (s *Store) Changes(ctx context.Context, name, namespace string) (Result, error) {
 	in, err := s.open(ctx, name)
 	if err != nil {
@@ -214,9 +227,13 @@ func (s *Store) Changes(ctx context.Context, name, namespace string) (Result, er
 		if noisy[v.kind] {
 			continue
 		}
-		if i > 0 && all[i-1].ref() == v.ref() {
+		if i > 0 && all[i-1].ref() == v.ref() && !derived[v.kind] {
 			for _, d := range diff(all[i-1].body, v.body) {
-				edits = append(edits, change{v.ts, fmt.Sprintf("edited %s by %s: %s", v.ref(), v.ts.Format("15:04:05"), d)})
+				if strings.Contains(d, restarted) {
+					continue // reported once, from the rollout below
+				}
+				edits = append(edits, change{v.ts, fmt.Sprintf("edited %s between %s and %s: %s", v.ref(),
+					all[i-1].seen.Format("15:04:05"), v.ts.Format("15:04:05"), d)})
 			}
 		}
 		if i+1 < len(all) && all[i+1].ref() == v.ref() {
@@ -238,8 +255,16 @@ func (s *Store) Changes(ctx context.Context, name, namespace string) (Result, er
 		}
 		sort.Slice(rs, func(i, j int) bool { return rs[i].created().Before(rs[j].created()) })
 		before, after := rs[len(rs)-2], rs[len(rs)-1]
+		at, plain := after.created(), true
 		for _, d := range diff(nested(before.body, "spec", "template"), nested(after.body, "spec", "template")) {
-			edits = append(edits, change{after.created(), fmt.Sprintf("rolled out %s at %s: %s", owner, after.created().Format("01-02 15:04:05"), d)})
+			if strings.HasPrefix(d, restarted) {
+				continue
+			}
+			plain = false
+			edits = append(edits, change{at, fmt.Sprintf("rolled out %s at %s: %s", owner, at.Format("01-02 15:04:05"), d)})
+		}
+		if plain {
+			edits = append(edits, change{at, fmt.Sprintf("restarted %s at %s without changing its settings", owner, at.Format("01-02 15:04:05"))})
 		}
 	}
 	for _, c := range [][]change{edits, created} {
