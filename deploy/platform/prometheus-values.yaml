@@ -1,0 +1,10 @@
+# Prometheus with only what the investigator reads. Alerts go to Kafka through a webhook later.
+server:
+  retention: 6h
+  persistentVolume: {enabled: false}
+  resources: {requests: {cpu: 50m, memory: 200Mi}, limits: {memory: 700Mi}}
+alertmanager: {enabled: false}
+prometheus-pushgateway: {enabled: false}
+prometheus-node-exporter: {enabled: false}
+kube-state-metrics:
+  resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}
