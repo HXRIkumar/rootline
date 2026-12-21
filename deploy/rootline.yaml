@@ -1,0 +1,64 @@
+# Rootline's services inside the cluster. They can read the shop's settings and events, but not its
+# Secrets, and they can't change anything.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: intake, namespace: rootline}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: rootline-read, namespace: shop}
+rules:
+  - {apiGroups: [""], resources: [configmaps, services, resourcequotas, limitranges, events], verbs: [get, list, watch]}
+  - {apiGroups: [apps], resources: [deployments, statefulsets, daemonsets], verbs: [get, list, watch]}
+  - {apiGroups: [networking.k8s.io], resources: [networkpolicies, ingresses], verbs: [get, list, watch]}
+  - {apiGroups: [autoscaling], resources: [horizontalpodautoscalers], verbs: [get, list, watch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: rootline-read, namespace: shop}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: rootline-read}
+subjects: [{kind: ServiceAccount, name: intake, namespace: rootline}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: intake, namespace: rootline}
+spec:
+  strategy: {type: Recreate}   # two at once would publish every change twice
+  selector: {matchLabels: {app: intake}}
+  template:
+    metadata: {labels: {app: intake}}
+    spec:
+      serviceAccountName: intake
+      securityContext: {runAsNonRoot: true, runAsUser: 65532}
+      containers:
+        - name: intake
+          image: rootline:dev
+          imagePullPolicy: Never
+          command: [/intake, -brokers=kafka.rootline:9092, -namespaces=shop]
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}}
+          resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 128Mi}}
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: intake, namespace: rootline}
+spec: {selector: {app: intake}, ports: [{port: 8080}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: correlator, namespace: rootline}
+spec:
+  strategy: {type: Recreate}   # the order of signals matters, so there is only ever one
+  selector: {matchLabels: {app: correlator}}
+  template:
+    metadata: {labels: {app: correlator}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65532}
+      containers:
+        - name: correlator
+          image: rootline:dev
+          imagePullPolicy: Never
+          command: [/correlator, -brokers=kafka.rootline:9092]
+          resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {memory: 128Mi}}
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false}
