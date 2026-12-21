@@ -1,0 +1,8 @@
+version: v2
+managed: {enabled: false}
+plugins:
+  - {remote: buf.build/protocolbuffers/go:v1.36.11, out: gen, opt: paths=source_relative}
+  - {remote: buf.build/grpc/go:v1.6.0, out: gen, opt: paths=source_relative}
+  - {remote: buf.build/protocolbuffers/python, out: src}
+  - {remote: buf.build/protocolbuffers/pyi, out: src}
+  - {remote: buf.build/grpc/python, out: src}

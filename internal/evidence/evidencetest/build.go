@@ -1,0 +1,75 @@
+// Package evidencetest builds a small made-up incident for tests.
+package evidencetest
+
+import (
+	"database/sql"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/HXRIkumar/rootline/internal/evidence"
+)
+
+// Build writes a small made-up incident: a config edit, a bad rollout and a failing call.
+func Build(t testing.TB) *evidence.Store {
+	t.Helper()
+	root := t.TempDir()
+	dir := filepath.Join(root, "inc-1")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("duckdb", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	db.SetMaxOpenConns(1)
+	exec := func(q string) {
+		t.Helper()
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%v\n%s", err, q)
+		}
+	}
+	for _, name := range evidence.Tables {
+		exec(evidence.EmptyTable[name])
+	}
+	exec(`insert into alerts values
+		('s1', '2026-01-01 10:05:00+00', 'firing', 'HighErrors', 'critical', 'shop', 'web', 'errors 5%', '{}'),
+		('s2', '2026-01-01 10:05:00+00', 'firing', 'HighErrors', 'critical', 'shop', 'web', 'errors 9%', '{}'),
+		('s2', '2026-01-01 10:01:00+00', 'firing', 'Chatty', 'info', 'shop', null, 'noise', '{}')`)
+	exec(`insert into events values
+		('2026-01-01 10:00:00', 'shop', 'Pulled', 'image pulled', 'Normal', 1, 'Pod', 'cart-1', 'kubelet'),
+		('2026-01-01 10:02:00', 'shop', 'BackOff', 'restarting 1 of 5', 'Warning', 3, 'Pod', 'cart-1', 'kubelet'),
+		('2026-01-01 10:03:00', 'shop', 'BackOff', 'restarting 2 of 5', 'Warning', 9, 'Pod', 'cart-1', 'kubelet')`)
+	exec(`insert into objects values
+		('2026-01-01 10:00:00', 'ConfigMap', 'shop', 'flags', '{"kind":"ConfigMap","metadata":{"name":"flags","resourceVersion":"1","creationTimestamp":"2025-12-01T00:00:00Z"},"data":{"f.json":"{\n a: off,\n b: 1\n}"}}'),
+		('2026-01-01 10:04:00', 'ConfigMap', 'shop', 'flags', '{"object":{"kind":"ConfigMap","metadata":{"name":"flags","resourceVersion":"2","creationTimestamp":"2025-12-01T00:00:00Z"},"data":{"f.json":"{\n a: on,\n b: 1\n}"}},"type":"MODIFIED"}'),
+		('2026-01-01 10:00:00', 'ConfigMap', 'shop', 'json', '{"kind":"ConfigMap","metadata":{"name":"json"},"data":{"c.json":"{\"a\": {\"on\": false},\n \"b\": 1}"}}'),
+		('2026-01-01 10:03:00', 'ConfigMap', 'shop', 'json', '{"kind":"ConfigMap","metadata":{"name":"json"},"data":{"c.json":"{\"b\":1,\"a\":{\"on\":true}}"}}'),
+		('2026-01-01 10:00:00', 'ReplicaSet', 'shop', 'web-1', '{"kind":"ReplicaSet","metadata":{"name":"web-1","creationTimestamp":"2025-12-01T00:00:00Z","ownerReferences":[{"kind":"Deployment","name":"web"}]},"spec":{"template":{"spec":{"containers":[{"name":"web","image":"web:1"}]}}}}'),
+		('2026-01-01 10:00:00', 'ReplicaSet', 'shop', 'web-2', '{"kind":"ReplicaSet","metadata":{"name":"web-2","creationTimestamp":"2026-01-01T10:01:00Z","ownerReferences":[{"kind":"Deployment","name":"web"}]},"spec":{"template":{"spec":{"containers":[{"name":"web","image":"web:2"}]}}}}'),
+		('2026-01-01 10:00:00', 'Secret', 'shop', 'db', '{"kind":"Secret","metadata":{"name":"db","annotations":{"a":"aHVudGVyMg=="}},"data":{"password":"aHVudGVyMg=="}}'),
+		('2026-01-01 10:00:00', 'Pod', 'shop', 'cart-1', '{"kind":"Pod","metadata":{"name":"cart-1"},"status":{"phase":"Running","containerStatuses":[{"name":"cart","ready":false,"restartCount":7,"lastState":{"terminated":{"reason":"OOMKilled"}}}]}}'),
+		('2026-01-01 10:00:00', 'Pod', 'shop', 'a-ok', '{"kind":"Pod","metadata":{"name":"a-ok"},"status":{"phase":"Running"}}')`)
+	exec(`insert into logs values
+		('2026-01-01 10:02:00', 'web', 'INFO', 'request 17 served', 'shop', 'web-2-a', 't', null),
+		('2026-01-01 10:02:01', 'web', 'INFO', 'request 18 served', 'shop', 'web-2-a', 't', null),
+		('2026-01-01 10:02:02', 'web', '', 'connection refused by cart:7070', 'shop', 'web-2-a', 't', null)`)
+	exec(`insert into traces values
+		('2026-01-01 10:00:00', 't1', 'a', '', 'GET /', 'Server', 'web', 20, 'Unset', '', null, null),
+		('2026-01-01 10:00:00', 't1', 'b', 'a', 'cart.Get', 'Server', 'cart', 5, 'Unset', '', null, null),
+		('2026-01-01 10:09:00', 't2', 'a', '', 'GET /', 'Server', 'web', 900, 'Error', 'cart is down', null, null),
+		('2026-01-01 10:09:00', 't2', 'b', 'a', 'cart.Get', 'Server', 'cart', 800, 'Error', 'no memory', null, null)`)
+	// Real exports have gaps, so every table gets a row with nothing in it.
+	for _, name := range []string{"alerts", "events", "logs", "traces", "metrics", "objects"} {
+		exec("insert into " + name + " select t.* from (select 1) left join " + name + " t on false")
+	}
+	exec(`insert into metrics select timestamp '2026-01-01 10:00:00' + interval (i) minute, 'memory', case when i < 6 then 10 else 100 end, 'pod', 'cart-1', 'shop', null, null, null, null from range(10) r(i)`)
+	exec(`insert into metrics select timestamp '2026-01-01 10:00:00' + interval (i) minute, 'cpu', 1, 'pod', 'cart-1', 'shop', null, null, null, null from range(10) r(i)`)
+	for _, name := range evidence.Tables {
+		exec("copy " + name + " to '" + filepath.Join(dir, name+".parquet") + "' (format parquet)")
+	}
+	s := evidence.NewStore(root)
+	t.Cleanup(func() { _ = s.Close() })
+	return s
+}

@@ -5,3 +5,4 @@ __pycache__/
 /results/raw/
 *.parquet
 .DS_Store
+/bin/
