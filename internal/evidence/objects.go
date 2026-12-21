@@ -213,15 +213,29 @@ func (s *Store) Changes(ctx context.Context, name, namespace string) (Result, er
 	if err != nil {
 		return Result{}, err
 	}
-	all, err := in.versions(ctx, `($1 = '' or namespace = $1)`, namespace)
+	edits, created, err := in.changes(ctx, namespace)
 	if err != nil {
 		return Result{}, err
 	}
-	type change struct {
-		at   time.Time
-		line string
+	lines := []string{}
+	for _, c := range append(edits, created[:min(len(created), 15)]...) {
+		lines = append(lines, c.text)
 	}
-	var edits, created []change
+	return in.result("change", lines, len(lines), "narrow by namespace"), nil
+}
+
+// moment is something that happened at a time. For an edit, the time is when it was noticed.
+type moment struct {
+	at   time.Time
+	text string
+}
+
+// changes returns edits, rollouts and restarts, and separately the created objects, latest first.
+func (in *incident) changes(ctx context.Context, namespace string) (edits, created []moment, err error) {
+	all, err := in.versions(ctx, `($1 = '' or namespace = $1)`, namespace)
+	if err != nil {
+		return nil, nil, err
+	}
 	sets := map[string][]version{}
 	for i, v := range all {
 		if noisy[v.kind] {
@@ -232,7 +246,7 @@ func (s *Store) Changes(ctx context.Context, name, namespace string) (Result, er
 				if strings.Contains(d, restarted) {
 					continue // reported once, from the rollout below
 				}
-				edits = append(edits, change{v.ts, fmt.Sprintf("edited %s between %s and %s: %s", v.ref(),
+				edits = append(edits, moment{v.ts, fmt.Sprintf("edited %s between %s and %s: %s", v.ref(),
 					all[i-1].seen.Format("15:04:05"), v.ts.Format("15:04:05"), d)})
 			}
 		}
@@ -246,7 +260,7 @@ func (s *Store) Changes(ctx context.Context, name, namespace string) (Result, er
 			}
 		}
 		if !derived[v.kind] && !v.created().IsZero() {
-			created = append(created, change{v.created(), fmt.Sprintf("created %s at %s", v.ref(), v.created().Format("01-02 15:04:05"))})
+			created = append(created, moment{v.created(), fmt.Sprintf("created %s at %s", v.ref(), v.created().Format("01-02 15:04:05"))})
 		}
 	}
 	for owner, rs := range sets {
@@ -261,25 +275,21 @@ func (s *Store) Changes(ctx context.Context, name, namespace string) (Result, er
 				continue
 			}
 			plain = false
-			edits = append(edits, change{at, fmt.Sprintf("rolled out %s at %s: %s", owner, at.Format("01-02 15:04:05"), d)})
+			edits = append(edits, moment{at, fmt.Sprintf("rolled out %s at %s: %s", owner, at.Format("01-02 15:04:05"), d)})
 		}
 		if plain {
-			edits = append(edits, change{at, fmt.Sprintf("restarted %s at %s without changing its settings", owner, at.Format("01-02 15:04:05"))})
+			edits = append(edits, moment{at, fmt.Sprintf("restarted %s at %s without changing its settings", owner, at.Format("01-02 15:04:05"))})
 		}
 	}
-	for _, c := range [][]change{edits, created} {
+	for _, c := range [][]moment{edits, created} {
 		sort.Slice(c, func(i, j int) bool {
 			if !c[i].at.Equal(c[j].at) {
 				return c[i].at.After(c[j].at)
 			}
-			return c[i].line < c[j].line
+			return c[i].text < c[j].text
 		})
 	}
-	lines := []string{}
-	for _, c := range append(edits, created[:min(len(created), 15)]...) {
-		lines = append(lines, c.line)
-	}
-	return in.result("change", lines, len(lines), "narrow by namespace"), nil
+	return edits, created, nil
 }
 
 // diff describes each setting that differs, ignoring bookkeeping and status.

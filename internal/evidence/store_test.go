@@ -50,9 +50,44 @@ func TestTheMostTellingFactComesFirst(t *testing.T) {
 	r, err = s.Objects(ctx, "inc-1", "pod", "", "")
 	first(t, r, err, "cart-1", "OOMKilled", "restarts=7")
 	r, err = s.Traces(ctx, "inc-1", "cart", true)
-	first(t, r, err, "cart.Get", "error rate 0.0% -> 100.0%", "failures surge from 10:09", "no memory")
+	first(t, r, err, "cart.Get", "error rate 0.0% -> 100.0%", "NEW FAILURES", "surging from 10:09", "no memory")
 	r, err = s.Metrics(ctx, "inc-1", "cart", "")
 	first(t, r, err, "memory", "early avg 10", "late avg 100")
+}
+
+func TestTroubleFromTheStartIsCalledBackground(t *testing.T) {
+	r, err := evidencetest.Build(t).Traces(context.Background(), "inc-1", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := all(r)
+	for _, want := range []string{"poller Poll [Client] calls=10 errors=5 (steady", "watcher Watch [Client] calls=2 errors=2 (long-lived"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if !strings.Contains(r.Items[0].Text, "NEW FAILURES") {
+		t.Errorf("background trouble came first: %s", r.Items[0].Text)
+	}
+}
+
+func TestTimelinePutsTheCauseBeforeItsSymptoms(t *testing.T) {
+	r, err := evidencetest.Build(t).Timeline(context.Background(), "inc-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, last := all(r), -1
+	for _, want := range []string{"10:01:00 rolled out shop/Deployment/web", "10:02:00 warning BackOff", "10:04:00 edited shop/ConfigMap/flags",
+		"10:05:00 alert HighErrors began", "10:09:00 failures surge: cart cart.Get"} {
+		at := strings.Index(got, want)
+		if at <= last {
+			t.Errorf("%q is missing or out of order in:\n%s", want, got)
+		}
+		last = at
+	}
+	if strings.Contains(got, "poller") || strings.Contains(got, "Chatty") {
+		t.Errorf("background trouble is in the timeline:\n%s", got)
+	}
 }
 
 func TestServiceMap(t *testing.T) {
