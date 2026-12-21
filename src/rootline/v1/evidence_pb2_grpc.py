@@ -20,6 +20,11 @@ class EvidenceServiceStub:
                 request_serializer=rootline_dot_v1_dot_evidence__pb2.ListIncidentsRequest.SerializeToString,
                 response_deserializer=rootline_dot_v1_dot_evidence__pb2.ListIncidentsResponse.FromString,
                 _registered_method=True)
+        self.Timeline = channel.unary_unary(
+                '/rootline.v1.EvidenceService/Timeline',
+                request_serializer=rootline_dot_v1_dot_evidence__pb2.TimelineRequest.SerializeToString,
+                response_deserializer=rootline_dot_v1_dot_evidence__pb2.TimelineResponse.FromString,
+                _registered_method=True)
         self.Alerts = channel.unary_unary(
                 '/rootline.v1.EvidenceService/Alerts',
                 request_serializer=rootline_dot_v1_dot_evidence__pb2.AlertsRequest.SerializeToString,
@@ -77,6 +82,12 @@ class EvidenceServiceServicer:
     """
 
     def ListIncidents(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Timeline(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -150,6 +161,11 @@ def add_EvidenceServiceServicer_to_server(servicer, server):
                     servicer.ListIncidents,
                     request_deserializer=rootline_dot_v1_dot_evidence__pb2.ListIncidentsRequest.FromString,
                     response_serializer=rootline_dot_v1_dot_evidence__pb2.ListIncidentsResponse.SerializeToString,
+            ),
+            'Timeline': grpc.unary_unary_rpc_method_handler(
+                    servicer.Timeline,
+                    request_deserializer=rootline_dot_v1_dot_evidence__pb2.TimelineRequest.FromString,
+                    response_serializer=rootline_dot_v1_dot_evidence__pb2.TimelineResponse.SerializeToString,
             ),
             'Alerts': grpc.unary_unary_rpc_method_handler(
                     servicer.Alerts,
@@ -230,6 +246,33 @@ class EvidenceService:
             '/rootline.v1.EvidenceService/ListIncidents',
             rootline_dot_v1_dot_evidence__pb2.ListIncidentsRequest.SerializeToString,
             rootline_dot_v1_dot_evidence__pb2.ListIncidentsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Timeline(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/rootline.v1.EvidenceService/Timeline',
+            rootline_dot_v1_dot_evidence__pb2.TimelineRequest.SerializeToString,
+            rootline_dot_v1_dot_evidence__pb2.TimelineResponse.FromString,
             options,
             channel_credentials,
             insecure,

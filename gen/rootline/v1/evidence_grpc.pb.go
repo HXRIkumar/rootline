@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	EvidenceService_ListIncidents_FullMethodName = "/rootline.v1.EvidenceService/ListIncidents"
+	EvidenceService_Timeline_FullMethodName      = "/rootline.v1.EvidenceService/Timeline"
 	EvidenceService_Alerts_FullMethodName        = "/rootline.v1.EvidenceService/Alerts"
 	EvidenceService_Events_FullMethodName        = "/rootline.v1.EvidenceService/Events"
 	EvidenceService_Objects_FullMethodName       = "/rootline.v1.EvidenceService/Objects"
@@ -39,6 +40,7 @@ const (
 // Read-only evidence about one incident. The same tools are offered to agents over MCP.
 type EvidenceServiceClient interface {
 	ListIncidents(ctx context.Context, in *ListIncidentsRequest, opts ...grpc.CallOption) (*ListIncidentsResponse, error)
+	Timeline(ctx context.Context, in *TimelineRequest, opts ...grpc.CallOption) (*TimelineResponse, error)
 	Alerts(ctx context.Context, in *AlertsRequest, opts ...grpc.CallOption) (*AlertsResponse, error)
 	Events(ctx context.Context, in *EventsRequest, opts ...grpc.CallOption) (*EventsResponse, error)
 	Objects(ctx context.Context, in *ObjectsRequest, opts ...grpc.CallOption) (*ObjectsResponse, error)
@@ -64,6 +66,16 @@ func (c *evidenceServiceClient) ListIncidents(ctx context.Context, in *ListIncid
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListIncidentsResponse)
 	err := c.cc.Invoke(ctx, EvidenceService_ListIncidents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *evidenceServiceClient) Timeline(ctx context.Context, in *TimelineRequest, opts ...grpc.CallOption) (*TimelineResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TimelineResponse)
+	err := c.cc.Invoke(ctx, EvidenceService_Timeline_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -177,6 +189,7 @@ func (c *evidenceServiceClient) GetEvidence(ctx context.Context, in *GetEvidence
 // Read-only evidence about one incident. The same tools are offered to agents over MCP.
 type EvidenceServiceServer interface {
 	ListIncidents(context.Context, *ListIncidentsRequest) (*ListIncidentsResponse, error)
+	Timeline(context.Context, *TimelineRequest) (*TimelineResponse, error)
 	Alerts(context.Context, *AlertsRequest) (*AlertsResponse, error)
 	Events(context.Context, *EventsRequest) (*EventsResponse, error)
 	Objects(context.Context, *ObjectsRequest) (*ObjectsResponse, error)
@@ -200,6 +213,9 @@ type UnimplementedEvidenceServiceServer struct{}
 
 func (UnimplementedEvidenceServiceServer) ListIncidents(context.Context, *ListIncidentsRequest) (*ListIncidentsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListIncidents not implemented")
+}
+func (UnimplementedEvidenceServiceServer) Timeline(context.Context, *TimelineRequest) (*TimelineResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Timeline not implemented")
 }
 func (UnimplementedEvidenceServiceServer) Alerts(context.Context, *AlertsRequest) (*AlertsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Alerts not implemented")
@@ -266,6 +282,24 @@ func _EvidenceService_ListIncidents_Handler(srv interface{}, ctx context.Context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(EvidenceServiceServer).ListIncidents(ctx, req.(*ListIncidentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EvidenceService_Timeline_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TimelineRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EvidenceServiceServer).Timeline(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EvidenceService_Timeline_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EvidenceServiceServer).Timeline(ctx, req.(*TimelineRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -460,6 +494,10 @@ var EvidenceService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListIncidents",
 			Handler:    _EvidenceService_ListIncidents_Handler,
+		},
+		{
+			MethodName: "Timeline",
+			Handler:    _EvidenceService_Timeline_Handler,
 		},
 		{
 			MethodName: "Alerts",

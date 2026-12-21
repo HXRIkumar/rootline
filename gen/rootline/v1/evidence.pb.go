@@ -214,6 +214,94 @@ func (x *ListIncidentsResponse) GetIncidents() []string {
 	return nil
 }
 
+type TimelineRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Incident      string                 `protobuf:"bytes,1,opt,name=incident,proto3" json:"incident,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TimelineRequest) Reset() {
+	*x = TimelineRequest{}
+	mi := &file_rootline_v1_evidence_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TimelineRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TimelineRequest) ProtoMessage() {}
+
+func (x *TimelineRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rootline_v1_evidence_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TimelineRequest.ProtoReflect.Descriptor instead.
+func (*TimelineRequest) Descriptor() ([]byte, []int) {
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *TimelineRequest) GetIncident() string {
+	if x != nil {
+		return x.Incident
+	}
+	return ""
+}
+
+type TimelineResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Result        *Result                `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TimelineResponse) Reset() {
+	*x = TimelineResponse{}
+	mi := &file_rootline_v1_evidence_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TimelineResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TimelineResponse) ProtoMessage() {}
+
+func (x *TimelineResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rootline_v1_evidence_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TimelineResponse.ProtoReflect.Descriptor instead.
+func (*TimelineResponse) Descriptor() ([]byte, []int) {
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *TimelineResponse) GetResult() *Result {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
 type AlertsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Incident      string                 `protobuf:"bytes,1,opt,name=incident,proto3" json:"incident,omitempty"`
@@ -223,7 +311,7 @@ type AlertsRequest struct {
 
 func (x *AlertsRequest) Reset() {
 	*x = AlertsRequest{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[4]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -235,7 +323,7 @@ func (x *AlertsRequest) String() string {
 func (*AlertsRequest) ProtoMessage() {}
 
 func (x *AlertsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[4]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -248,7 +336,7 @@ func (x *AlertsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AlertsRequest.ProtoReflect.Descriptor instead.
 func (*AlertsRequest) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{4}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AlertsRequest) GetIncident() string {
@@ -267,7 +355,7 @@ type AlertsResponse struct {
 
 func (x *AlertsResponse) Reset() {
 	*x = AlertsResponse{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[5]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -279,7 +367,7 @@ func (x *AlertsResponse) String() string {
 func (*AlertsResponse) ProtoMessage() {}
 
 func (x *AlertsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[5]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -292,7 +380,7 @@ func (x *AlertsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AlertsResponse.ProtoReflect.Descriptor instead.
 func (*AlertsResponse) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{5}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AlertsResponse) GetResult() *Result {
@@ -315,7 +403,7 @@ type EventsRequest struct {
 
 func (x *EventsRequest) Reset() {
 	*x = EventsRequest{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[6]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -327,7 +415,7 @@ func (x *EventsRequest) String() string {
 func (*EventsRequest) ProtoMessage() {}
 
 func (x *EventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[6]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -340,7 +428,7 @@ func (x *EventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventsRequest.ProtoReflect.Descriptor instead.
 func (*EventsRequest) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{6}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *EventsRequest) GetIncident() string {
@@ -387,7 +475,7 @@ type EventsResponse struct {
 
 func (x *EventsResponse) Reset() {
 	*x = EventsResponse{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[7]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -399,7 +487,7 @@ func (x *EventsResponse) String() string {
 func (*EventsResponse) ProtoMessage() {}
 
 func (x *EventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[7]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -412,7 +500,7 @@ func (x *EventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventsResponse.ProtoReflect.Descriptor instead.
 func (*EventsResponse) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{7}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *EventsResponse) GetResult() *Result {
@@ -434,7 +522,7 @@ type ObjectsRequest struct {
 
 func (x *ObjectsRequest) Reset() {
 	*x = ObjectsRequest{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[8]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -446,7 +534,7 @@ func (x *ObjectsRequest) String() string {
 func (*ObjectsRequest) ProtoMessage() {}
 
 func (x *ObjectsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[8]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -459,7 +547,7 @@ func (x *ObjectsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObjectsRequest.ProtoReflect.Descriptor instead.
 func (*ObjectsRequest) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{8}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ObjectsRequest) GetIncident() string {
@@ -499,7 +587,7 @@ type ObjectsResponse struct {
 
 func (x *ObjectsResponse) Reset() {
 	*x = ObjectsResponse{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[9]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -511,7 +599,7 @@ func (x *ObjectsResponse) String() string {
 func (*ObjectsResponse) ProtoMessage() {}
 
 func (x *ObjectsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[9]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -524,7 +612,7 @@ func (x *ObjectsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObjectsResponse.ProtoReflect.Descriptor instead.
 func (*ObjectsResponse) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{9}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ObjectsResponse) GetResult() *Result {
@@ -546,7 +634,7 @@ type ObjectRequest struct {
 
 func (x *ObjectRequest) Reset() {
 	*x = ObjectRequest{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[10]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -558,7 +646,7 @@ func (x *ObjectRequest) String() string {
 func (*ObjectRequest) ProtoMessage() {}
 
 func (x *ObjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[10]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -571,7 +659,7 @@ func (x *ObjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObjectRequest.ProtoReflect.Descriptor instead.
 func (*ObjectRequest) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{10}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ObjectRequest) GetIncident() string {
@@ -611,7 +699,7 @@ type ObjectResponse struct {
 
 func (x *ObjectResponse) Reset() {
 	*x = ObjectResponse{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[11]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -623,7 +711,7 @@ func (x *ObjectResponse) String() string {
 func (*ObjectResponse) ProtoMessage() {}
 
 func (x *ObjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[11]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -636,7 +724,7 @@ func (x *ObjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObjectResponse.ProtoReflect.Descriptor instead.
 func (*ObjectResponse) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{11}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ObjectResponse) GetResult() *Result {
@@ -656,7 +744,7 @@ type ChangesRequest struct {
 
 func (x *ChangesRequest) Reset() {
 	*x = ChangesRequest{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[12]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -668,7 +756,7 @@ func (x *ChangesRequest) String() string {
 func (*ChangesRequest) ProtoMessage() {}
 
 func (x *ChangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[12]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -681,7 +769,7 @@ func (x *ChangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangesRequest.ProtoReflect.Descriptor instead.
 func (*ChangesRequest) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{12}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ChangesRequest) GetIncident() string {
@@ -707,7 +795,7 @@ type ChangesResponse struct {
 
 func (x *ChangesResponse) Reset() {
 	*x = ChangesResponse{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[13]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -719,7 +807,7 @@ func (x *ChangesResponse) String() string {
 func (*ChangesResponse) ProtoMessage() {}
 
 func (x *ChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[13]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -732,7 +820,7 @@ func (x *ChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangesResponse.ProtoReflect.Descriptor instead.
 func (*ChangesResponse) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{13}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ChangesResponse) GetResult() *Result {
@@ -755,7 +843,7 @@ type LogsRequest struct {
 
 func (x *LogsRequest) Reset() {
 	*x = LogsRequest{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[14]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -767,7 +855,7 @@ func (x *LogsRequest) String() string {
 func (*LogsRequest) ProtoMessage() {}
 
 func (x *LogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[14]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -780,7 +868,7 @@ func (x *LogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogsRequest.ProtoReflect.Descriptor instead.
 func (*LogsRequest) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{14}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *LogsRequest) GetIncident() string {
@@ -827,7 +915,7 @@ type LogsResponse struct {
 
 func (x *LogsResponse) Reset() {
 	*x = LogsResponse{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[15]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -839,7 +927,7 @@ func (x *LogsResponse) String() string {
 func (*LogsResponse) ProtoMessage() {}
 
 func (x *LogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[15]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -852,7 +940,7 @@ func (x *LogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogsResponse.ProtoReflect.Descriptor instead.
 func (*LogsResponse) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{15}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *LogsResponse) GetResult() *Result {
@@ -873,7 +961,7 @@ type TracesRequest struct {
 
 func (x *TracesRequest) Reset() {
 	*x = TracesRequest{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[16]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -885,7 +973,7 @@ func (x *TracesRequest) String() string {
 func (*TracesRequest) ProtoMessage() {}
 
 func (x *TracesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[16]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -898,7 +986,7 @@ func (x *TracesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TracesRequest.ProtoReflect.Descriptor instead.
 func (*TracesRequest) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{16}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *TracesRequest) GetIncident() string {
@@ -931,7 +1019,7 @@ type TracesResponse struct {
 
 func (x *TracesResponse) Reset() {
 	*x = TracesResponse{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[17]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -943,7 +1031,7 @@ func (x *TracesResponse) String() string {
 func (*TracesResponse) ProtoMessage() {}
 
 func (x *TracesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[17]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -956,7 +1044,7 @@ func (x *TracesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TracesResponse.ProtoReflect.Descriptor instead.
 func (*TracesResponse) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{17}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *TracesResponse) GetResult() *Result {
@@ -975,7 +1063,7 @@ type ServiceMapRequest struct {
 
 func (x *ServiceMapRequest) Reset() {
 	*x = ServiceMapRequest{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[18]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -987,7 +1075,7 @@ func (x *ServiceMapRequest) String() string {
 func (*ServiceMapRequest) ProtoMessage() {}
 
 func (x *ServiceMapRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[18]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1000,7 +1088,7 @@ func (x *ServiceMapRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceMapRequest.ProtoReflect.Descriptor instead.
 func (*ServiceMapRequest) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{18}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ServiceMapRequest) GetIncident() string {
@@ -1020,7 +1108,7 @@ type ServiceMapResponse struct {
 
 func (x *ServiceMapResponse) Reset() {
 	*x = ServiceMapResponse{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[19]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1032,7 +1120,7 @@ func (x *ServiceMapResponse) String() string {
 func (*ServiceMapResponse) ProtoMessage() {}
 
 func (x *ServiceMapResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[19]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1045,7 +1133,7 @@ func (x *ServiceMapResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceMapResponse.ProtoReflect.Descriptor instead.
 func (*ServiceMapResponse) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{19}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ServiceMapResponse) GetResult() *Result {
@@ -1075,7 +1163,7 @@ type ServiceCall struct {
 
 func (x *ServiceCall) Reset() {
 	*x = ServiceCall{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[20]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1087,7 +1175,7 @@ func (x *ServiceCall) String() string {
 func (*ServiceCall) ProtoMessage() {}
 
 func (x *ServiceCall) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[20]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1100,7 +1188,7 @@ func (x *ServiceCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceCall.ProtoReflect.Descriptor instead.
 func (*ServiceCall) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{20}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ServiceCall) GetCaller() string {
@@ -1149,7 +1237,7 @@ type MetricsRequest struct {
 
 func (x *MetricsRequest) Reset() {
 	*x = MetricsRequest{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[21]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1161,7 +1249,7 @@ func (x *MetricsRequest) String() string {
 func (*MetricsRequest) ProtoMessage() {}
 
 func (x *MetricsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[21]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1174,7 +1262,7 @@ func (x *MetricsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricsRequest.ProtoReflect.Descriptor instead.
 func (*MetricsRequest) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{21}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *MetricsRequest) GetIncident() string {
@@ -1207,7 +1295,7 @@ type MetricsResponse struct {
 
 func (x *MetricsResponse) Reset() {
 	*x = MetricsResponse{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[22]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1219,7 +1307,7 @@ func (x *MetricsResponse) String() string {
 func (*MetricsResponse) ProtoMessage() {}
 
 func (x *MetricsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[22]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1232,7 +1320,7 @@ func (x *MetricsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricsResponse.ProtoReflect.Descriptor instead.
 func (*MetricsResponse) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{22}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *MetricsResponse) GetResult() *Result {
@@ -1252,7 +1340,7 @@ type GetEvidenceRequest struct {
 
 func (x *GetEvidenceRequest) Reset() {
 	*x = GetEvidenceRequest{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[23]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1264,7 +1352,7 @@ func (x *GetEvidenceRequest) String() string {
 func (*GetEvidenceRequest) ProtoMessage() {}
 
 func (x *GetEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[23]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1277,7 +1365,7 @@ func (x *GetEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*GetEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{23}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetEvidenceRequest) GetIncident() string {
@@ -1304,7 +1392,7 @@ type GetEvidenceResponse struct {
 
 func (x *GetEvidenceResponse) Reset() {
 	*x = GetEvidenceResponse{}
-	mi := &file_rootline_v1_evidence_proto_msgTypes[24]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1316,7 +1404,7 @@ func (x *GetEvidenceResponse) String() string {
 func (*GetEvidenceResponse) ProtoMessage() {}
 
 func (x *GetEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rootline_v1_evidence_proto_msgTypes[24]
+	mi := &file_rootline_v1_evidence_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1329,7 +1417,7 @@ func (x *GetEvidenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*GetEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{24}
+	return file_rootline_v1_evidence_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetEvidenceResponse) GetItems() []*Item {
@@ -1360,7 +1448,11 @@ const file_rootline_v1_evidence_proto_rawDesc = "" +
 	"\x04hint\x18\x03 \x01(\tR\x04hint\"\x16\n" +
 	"\x14ListIncidentsRequest\"5\n" +
 	"\x15ListIncidentsResponse\x12\x1c\n" +
-	"\tincidents\x18\x01 \x03(\tR\tincidents\"+\n" +
+	"\tincidents\x18\x01 \x03(\tR\tincidents\"-\n" +
+	"\x0fTimelineRequest\x12\x1a\n" +
+	"\bincident\x18\x01 \x01(\tR\bincident\"?\n" +
+	"\x10TimelineResponse\x12+\n" +
+	"\x06result\x18\x01 \x01(\v2\x13.rootline.v1.ResultR\x06result\"+\n" +
 	"\rAlertsRequest\x12\x1a\n" +
 	"\bincident\x18\x01 \x01(\tR\bincident\"=\n" +
 	"\x0eAlertsResponse\x12+\n" +
@@ -1430,9 +1522,10 @@ const file_rootline_v1_evidence_proto_rawDesc = "" +
 	"\x03ids\x18\x02 \x03(\tR\x03ids\"X\n" +
 	"\x13GetEvidenceResponse\x12'\n" +
 	"\x05items\x18\x01 \x03(\v2\x11.rootline.v1.ItemR\x05items\x12\x18\n" +
-	"\amissing\x18\x02 \x03(\tR\amissing2\xa5\x06\n" +
+	"\amissing\x18\x02 \x03(\tR\amissing2\xee\x06\n" +
 	"\x0fEvidenceService\x12V\n" +
-	"\rListIncidents\x12!.rootline.v1.ListIncidentsRequest\x1a\".rootline.v1.ListIncidentsResponse\x12A\n" +
+	"\rListIncidents\x12!.rootline.v1.ListIncidentsRequest\x1a\".rootline.v1.ListIncidentsResponse\x12G\n" +
+	"\bTimeline\x12\x1c.rootline.v1.TimelineRequest\x1a\x1d.rootline.v1.TimelineResponse\x12A\n" +
 	"\x06Alerts\x12\x1a.rootline.v1.AlertsRequest\x1a\x1b.rootline.v1.AlertsResponse\x12A\n" +
 	"\x06Events\x12\x1a.rootline.v1.EventsRequest\x1a\x1b.rootline.v1.EventsResponse\x12D\n" +
 	"\aObjects\x12\x1b.rootline.v1.ObjectsRequest\x1a\x1c.rootline.v1.ObjectsResponse\x12A\n" +
@@ -1457,74 +1550,79 @@ func file_rootline_v1_evidence_proto_rawDescGZIP() []byte {
 	return file_rootline_v1_evidence_proto_rawDescData
 }
 
-var file_rootline_v1_evidence_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_rootline_v1_evidence_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_rootline_v1_evidence_proto_goTypes = []any{
 	(*Item)(nil),                  // 0: rootline.v1.Item
 	(*Result)(nil),                // 1: rootline.v1.Result
 	(*ListIncidentsRequest)(nil),  // 2: rootline.v1.ListIncidentsRequest
 	(*ListIncidentsResponse)(nil), // 3: rootline.v1.ListIncidentsResponse
-	(*AlertsRequest)(nil),         // 4: rootline.v1.AlertsRequest
-	(*AlertsResponse)(nil),        // 5: rootline.v1.AlertsResponse
-	(*EventsRequest)(nil),         // 6: rootline.v1.EventsRequest
-	(*EventsResponse)(nil),        // 7: rootline.v1.EventsResponse
-	(*ObjectsRequest)(nil),        // 8: rootline.v1.ObjectsRequest
-	(*ObjectsResponse)(nil),       // 9: rootline.v1.ObjectsResponse
-	(*ObjectRequest)(nil),         // 10: rootline.v1.ObjectRequest
-	(*ObjectResponse)(nil),        // 11: rootline.v1.ObjectResponse
-	(*ChangesRequest)(nil),        // 12: rootline.v1.ChangesRequest
-	(*ChangesResponse)(nil),       // 13: rootline.v1.ChangesResponse
-	(*LogsRequest)(nil),           // 14: rootline.v1.LogsRequest
-	(*LogsResponse)(nil),          // 15: rootline.v1.LogsResponse
-	(*TracesRequest)(nil),         // 16: rootline.v1.TracesRequest
-	(*TracesResponse)(nil),        // 17: rootline.v1.TracesResponse
-	(*ServiceMapRequest)(nil),     // 18: rootline.v1.ServiceMapRequest
-	(*ServiceMapResponse)(nil),    // 19: rootline.v1.ServiceMapResponse
-	(*ServiceCall)(nil),           // 20: rootline.v1.ServiceCall
-	(*MetricsRequest)(nil),        // 21: rootline.v1.MetricsRequest
-	(*MetricsResponse)(nil),       // 22: rootline.v1.MetricsResponse
-	(*GetEvidenceRequest)(nil),    // 23: rootline.v1.GetEvidenceRequest
-	(*GetEvidenceResponse)(nil),   // 24: rootline.v1.GetEvidenceResponse
+	(*TimelineRequest)(nil),       // 4: rootline.v1.TimelineRequest
+	(*TimelineResponse)(nil),      // 5: rootline.v1.TimelineResponse
+	(*AlertsRequest)(nil),         // 6: rootline.v1.AlertsRequest
+	(*AlertsResponse)(nil),        // 7: rootline.v1.AlertsResponse
+	(*EventsRequest)(nil),         // 8: rootline.v1.EventsRequest
+	(*EventsResponse)(nil),        // 9: rootline.v1.EventsResponse
+	(*ObjectsRequest)(nil),        // 10: rootline.v1.ObjectsRequest
+	(*ObjectsResponse)(nil),       // 11: rootline.v1.ObjectsResponse
+	(*ObjectRequest)(nil),         // 12: rootline.v1.ObjectRequest
+	(*ObjectResponse)(nil),        // 13: rootline.v1.ObjectResponse
+	(*ChangesRequest)(nil),        // 14: rootline.v1.ChangesRequest
+	(*ChangesResponse)(nil),       // 15: rootline.v1.ChangesResponse
+	(*LogsRequest)(nil),           // 16: rootline.v1.LogsRequest
+	(*LogsResponse)(nil),          // 17: rootline.v1.LogsResponse
+	(*TracesRequest)(nil),         // 18: rootline.v1.TracesRequest
+	(*TracesResponse)(nil),        // 19: rootline.v1.TracesResponse
+	(*ServiceMapRequest)(nil),     // 20: rootline.v1.ServiceMapRequest
+	(*ServiceMapResponse)(nil),    // 21: rootline.v1.ServiceMapResponse
+	(*ServiceCall)(nil),           // 22: rootline.v1.ServiceCall
+	(*MetricsRequest)(nil),        // 23: rootline.v1.MetricsRequest
+	(*MetricsResponse)(nil),       // 24: rootline.v1.MetricsResponse
+	(*GetEvidenceRequest)(nil),    // 25: rootline.v1.GetEvidenceRequest
+	(*GetEvidenceResponse)(nil),   // 26: rootline.v1.GetEvidenceResponse
 }
 var file_rootline_v1_evidence_proto_depIdxs = []int32{
 	0,  // 0: rootline.v1.Result.items:type_name -> rootline.v1.Item
-	1,  // 1: rootline.v1.AlertsResponse.result:type_name -> rootline.v1.Result
-	1,  // 2: rootline.v1.EventsResponse.result:type_name -> rootline.v1.Result
-	1,  // 3: rootline.v1.ObjectsResponse.result:type_name -> rootline.v1.Result
-	1,  // 4: rootline.v1.ObjectResponse.result:type_name -> rootline.v1.Result
-	1,  // 5: rootline.v1.ChangesResponse.result:type_name -> rootline.v1.Result
-	1,  // 6: rootline.v1.LogsResponse.result:type_name -> rootline.v1.Result
-	1,  // 7: rootline.v1.TracesResponse.result:type_name -> rootline.v1.Result
-	1,  // 8: rootline.v1.ServiceMapResponse.result:type_name -> rootline.v1.Result
-	20, // 9: rootline.v1.ServiceMapResponse.calls:type_name -> rootline.v1.ServiceCall
-	1,  // 10: rootline.v1.MetricsResponse.result:type_name -> rootline.v1.Result
-	0,  // 11: rootline.v1.GetEvidenceResponse.items:type_name -> rootline.v1.Item
-	2,  // 12: rootline.v1.EvidenceService.ListIncidents:input_type -> rootline.v1.ListIncidentsRequest
-	4,  // 13: rootline.v1.EvidenceService.Alerts:input_type -> rootline.v1.AlertsRequest
-	6,  // 14: rootline.v1.EvidenceService.Events:input_type -> rootline.v1.EventsRequest
-	8,  // 15: rootline.v1.EvidenceService.Objects:input_type -> rootline.v1.ObjectsRequest
-	10, // 16: rootline.v1.EvidenceService.Object:input_type -> rootline.v1.ObjectRequest
-	12, // 17: rootline.v1.EvidenceService.Changes:input_type -> rootline.v1.ChangesRequest
-	14, // 18: rootline.v1.EvidenceService.Logs:input_type -> rootline.v1.LogsRequest
-	16, // 19: rootline.v1.EvidenceService.Traces:input_type -> rootline.v1.TracesRequest
-	18, // 20: rootline.v1.EvidenceService.ServiceMap:input_type -> rootline.v1.ServiceMapRequest
-	21, // 21: rootline.v1.EvidenceService.Metrics:input_type -> rootline.v1.MetricsRequest
-	23, // 22: rootline.v1.EvidenceService.GetEvidence:input_type -> rootline.v1.GetEvidenceRequest
-	3,  // 23: rootline.v1.EvidenceService.ListIncidents:output_type -> rootline.v1.ListIncidentsResponse
-	5,  // 24: rootline.v1.EvidenceService.Alerts:output_type -> rootline.v1.AlertsResponse
-	7,  // 25: rootline.v1.EvidenceService.Events:output_type -> rootline.v1.EventsResponse
-	9,  // 26: rootline.v1.EvidenceService.Objects:output_type -> rootline.v1.ObjectsResponse
-	11, // 27: rootline.v1.EvidenceService.Object:output_type -> rootline.v1.ObjectResponse
-	13, // 28: rootline.v1.EvidenceService.Changes:output_type -> rootline.v1.ChangesResponse
-	15, // 29: rootline.v1.EvidenceService.Logs:output_type -> rootline.v1.LogsResponse
-	17, // 30: rootline.v1.EvidenceService.Traces:output_type -> rootline.v1.TracesResponse
-	19, // 31: rootline.v1.EvidenceService.ServiceMap:output_type -> rootline.v1.ServiceMapResponse
-	22, // 32: rootline.v1.EvidenceService.Metrics:output_type -> rootline.v1.MetricsResponse
-	24, // 33: rootline.v1.EvidenceService.GetEvidence:output_type -> rootline.v1.GetEvidenceResponse
-	23, // [23:34] is the sub-list for method output_type
-	12, // [12:23] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	1,  // 1: rootline.v1.TimelineResponse.result:type_name -> rootline.v1.Result
+	1,  // 2: rootline.v1.AlertsResponse.result:type_name -> rootline.v1.Result
+	1,  // 3: rootline.v1.EventsResponse.result:type_name -> rootline.v1.Result
+	1,  // 4: rootline.v1.ObjectsResponse.result:type_name -> rootline.v1.Result
+	1,  // 5: rootline.v1.ObjectResponse.result:type_name -> rootline.v1.Result
+	1,  // 6: rootline.v1.ChangesResponse.result:type_name -> rootline.v1.Result
+	1,  // 7: rootline.v1.LogsResponse.result:type_name -> rootline.v1.Result
+	1,  // 8: rootline.v1.TracesResponse.result:type_name -> rootline.v1.Result
+	1,  // 9: rootline.v1.ServiceMapResponse.result:type_name -> rootline.v1.Result
+	22, // 10: rootline.v1.ServiceMapResponse.calls:type_name -> rootline.v1.ServiceCall
+	1,  // 11: rootline.v1.MetricsResponse.result:type_name -> rootline.v1.Result
+	0,  // 12: rootline.v1.GetEvidenceResponse.items:type_name -> rootline.v1.Item
+	2,  // 13: rootline.v1.EvidenceService.ListIncidents:input_type -> rootline.v1.ListIncidentsRequest
+	4,  // 14: rootline.v1.EvidenceService.Timeline:input_type -> rootline.v1.TimelineRequest
+	6,  // 15: rootline.v1.EvidenceService.Alerts:input_type -> rootline.v1.AlertsRequest
+	8,  // 16: rootline.v1.EvidenceService.Events:input_type -> rootline.v1.EventsRequest
+	10, // 17: rootline.v1.EvidenceService.Objects:input_type -> rootline.v1.ObjectsRequest
+	12, // 18: rootline.v1.EvidenceService.Object:input_type -> rootline.v1.ObjectRequest
+	14, // 19: rootline.v1.EvidenceService.Changes:input_type -> rootline.v1.ChangesRequest
+	16, // 20: rootline.v1.EvidenceService.Logs:input_type -> rootline.v1.LogsRequest
+	18, // 21: rootline.v1.EvidenceService.Traces:input_type -> rootline.v1.TracesRequest
+	20, // 22: rootline.v1.EvidenceService.ServiceMap:input_type -> rootline.v1.ServiceMapRequest
+	23, // 23: rootline.v1.EvidenceService.Metrics:input_type -> rootline.v1.MetricsRequest
+	25, // 24: rootline.v1.EvidenceService.GetEvidence:input_type -> rootline.v1.GetEvidenceRequest
+	3,  // 25: rootline.v1.EvidenceService.ListIncidents:output_type -> rootline.v1.ListIncidentsResponse
+	5,  // 26: rootline.v1.EvidenceService.Timeline:output_type -> rootline.v1.TimelineResponse
+	7,  // 27: rootline.v1.EvidenceService.Alerts:output_type -> rootline.v1.AlertsResponse
+	9,  // 28: rootline.v1.EvidenceService.Events:output_type -> rootline.v1.EventsResponse
+	11, // 29: rootline.v1.EvidenceService.Objects:output_type -> rootline.v1.ObjectsResponse
+	13, // 30: rootline.v1.EvidenceService.Object:output_type -> rootline.v1.ObjectResponse
+	15, // 31: rootline.v1.EvidenceService.Changes:output_type -> rootline.v1.ChangesResponse
+	17, // 32: rootline.v1.EvidenceService.Logs:output_type -> rootline.v1.LogsResponse
+	19, // 33: rootline.v1.EvidenceService.Traces:output_type -> rootline.v1.TracesResponse
+	21, // 34: rootline.v1.EvidenceService.ServiceMap:output_type -> rootline.v1.ServiceMapResponse
+	24, // 35: rootline.v1.EvidenceService.Metrics:output_type -> rootline.v1.MetricsResponse
+	26, // 36: rootline.v1.EvidenceService.GetEvidence:output_type -> rootline.v1.GetEvidenceResponse
+	25, // [25:37] is the sub-list for method output_type
+	13, // [13:25] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_rootline_v1_evidence_proto_init() }
@@ -1538,7 +1636,7 @@ func file_rootline_v1_evidence_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rootline_v1_evidence_proto_rawDesc), len(file_rootline_v1_evidence_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   25,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

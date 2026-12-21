@@ -12,15 +12,18 @@ func (s *Store) Alerts(ctx context.Context, name string) (Result, error) {
 		return Result{}, err
 	}
 	lines, err := in.query(ctx, textRow, `
-		select format('{} severity={} namespace={} {} active since {}, seen in {} of {} checks: {}',
+		select format('{} severity={} namespace={}{}{} active since {}{}, seen in {} of {} checks: {}',
 		              coalesce(name, 'unnamed alert'), coalesce(severity, '-'), coalesce(namespace, '-'),
-		              case when service is null then '' else 'service=' || service end,
+		              coalesce(' service=' || service, ''), coalesce(' pod=' || pod, ''),
 		              coalesce(strftime(min(active_at)::timestamp, '%H:%M:%S'), '-'),
+		              case when count(distinct active_at) < 2 then '' else
+		                format(', cleared and fired again {} times, latest from {}', count(distinct active_at) - 1,
+		                       strftime(max(active_at)::timestamp, '%H:%M:%S')) end,
 		              count(distinct snapshot), (select count(distinct snapshot) from alerts),
 		              coalesce(arg_max(description, snapshot), ''))
-		from alerts group by name, severity, namespace, service
+		from (select *, labels::json->>'$.pod' pod from alerts) group by name, severity, namespace, service, pod
 		order by case severity when 'critical' then 0 when 'warning' then 1 else 2 end,
-		         min(active_at) nulls last, name, namespace, service`)
+		         max(active_at) desc nulls last, name, namespace, service, pod`)
 	if err != nil {
 		return Result{}, err
 	}
@@ -96,8 +99,45 @@ func (s *Store) Logs(ctx context.Context, name string, q LogsQuery) (Result, err
 	if err != nil {
 		return Result{}, err
 	}
-	return in.result("log", lines, len(lines), "narrow by service, pod or contains"), nil
+	lines, err = in.withCoverage(ctx, "logs", lines)
+	return in.result("log", lines, len(lines), "narrow by service, pod or contains"), err
 }
+
+// operations measures each traced operation early and late in the recording, and says how its failures
+// developed. Trouble that was there from the start is background, however high its error rate.
+const operations = `
+	window_ as (select min(ts) lo, max(ts) hi from traces),
+	spans as (
+		select t.*, t.ts < lo + (hi - lo) / 3 early, t.ts > hi - (hi - lo) / 3 late, status ilike '%error%' bad
+		from traces t, window_ where $1 = '' or contains(lower(service), lower($1))
+	),
+	slots as (
+		select service, span_name, kind, date_trunc('minute', ts) slot, count(*) filter (bad) bad from spans group by all
+	),
+	surge as ( -- the first minute with at least half as many failures as the worst minute. Failures
+		-- while the system started up are skipped when there are later ones to choose from.
+		select service, span_name, kind, coalesce(min(slot) filter (settled), min(slot)) surge_at from (
+			select *, max(bad) over (partition by service, span_name, kind, settled) worst from (
+				select slots.*, slot >= lo + (hi - lo) / 3 settled from slots, window_)
+		) where bad > 0 and bad * 2 >= worst group by all
+	),
+	measured as (
+		select service, span_name, kind, count(*) n, count(*) filter (bad) bad,
+		       quantile_cont(ms, 0.95) filter (early) p95_early, quantile_cont(ms, 0.95) filter (late) p95_late,
+		       100.0 * count(*) filter (bad and early) / nullif(count(*) filter (early), 0) err_early,
+		       100.0 * count(*) filter (bad and late) / nullif(count(*) filter (late), 0) err_late,
+		       median(ms) filter (bad) ms_bad, min(ts) filter (bad) first_bad,
+		       coalesce(mode(nullif(message, '')) filter (bad), any_value(left(exceptions, 300)) filter (bad and length(exceptions) > 4), '') sample
+		from spans group by all
+	),
+	ops as (
+		select *, case
+			when bad = 0 then 'healthy'
+			when ms_bad >= 300000 then 'long-lived' -- a stream open for minutes normally ends at its time limit
+			when err_early is null or coalesce(err_late, err_early) - err_early > 0.5 or (err_early = 0 and bad > 0) then 'new'
+			else 'steady' end as trend
+		from measured left join surge using (service, span_name, kind)
+	)`
 
 // Traces summarises each operation: how often it ran, failed, and how slow it was early and late.
 func (s *Store) Traces(ctx context.Context, name, service string, errorsOnly bool) (Result, error) {
@@ -105,43 +145,26 @@ func (s *Store) Traces(ctx context.Context, name, service string, errorsOnly boo
 	if err != nil {
 		return Result{}, err
 	}
-	lines, err := in.query(ctx, textRow, `
-		with window_ as (select min(ts) lo, max(ts) hi from traces),
-		spans as (
-			select t.*, t.ts < lo + (hi - lo) / 3 early, t.ts > hi - (hi - lo) / 3 late, status ilike '%error%' bad
-			from traces t, window_ where $1 = '' or contains(lower(service), lower($1))
-		),
-		slots as (
-			select service, span_name, kind, date_trunc('minute', ts) slot, count(*) filter (bad) bad from spans group by all
-		),
-		surge as ( -- the first minute with at least half as many failures as the worst minute
-			select service, span_name, kind, min(slot) surge_at from (
-				select *, max(bad) over (partition by service, span_name, kind) worst from slots
-			) where bad > 0 and bad * 2 >= worst group by all
-		),
-		ops as (
-			select service, span_name, kind, count(*) n, count(*) filter (bad) bad,
-			       quantile_cont(ms, 0.95) filter (early) p95_early, quantile_cont(ms, 0.95) filter (late) p95_late,
-			       100.0 * count(*) filter (bad and early) / nullif(count(*) filter (early), 0) err_early,
-			       100.0 * count(*) filter (bad and late) / nullif(count(*) filter (late), 0) err_late,
-			       min(ts) filter (bad) first_bad,
-			       coalesce(mode(nullif(message, '')) filter (bad), any_value(left(exceptions, 300)) filter (bad and length(exceptions) > 4), '') sample
-			from spans group by all
-		)
-		select format('{} {} [{}] calls={} errors={} error rate {}% -> {}%, p95 {}ms -> {}ms{}{}',
+	lines, err := in.query(ctx, textRow, `with `+operations+`
+		select format('{} {} [{}] calls={} errors={}{}, error rate {}% -> {}%, p95 {}ms -> {}ms{}',
 		              coalesce(service, '-'), coalesce(span_name, '-'), coalesce(kind, '-'), n, bad,
+		              case trend
+		                when 'new' then coalesce(strftime(first_bad, ' NEW FAILURES, first %H:%M:%S'), '') || coalesce(strftime(surge_at, ', surging from %H:%M'), '')
+		                when 'steady' then ' (steady since the recording began, so background)'
+		                when 'long-lived' then ' (long-lived streams ending at their time limit, usually normal)'
+		                else '' end,
 		              coalesce(round(err_early, 1)::varchar, '-'), coalesce(round(err_late, 1)::varchar, '-'),
 		              coalesce(round(p95_early, 1)::varchar, '-'), coalesce(round(p95_late, 1)::varchar, '-'),
-		              case when first_bad is null then '' else strftime(first_bad, ', first error %H:%M:%S') || coalesce(strftime(surge_at, ', failures surge from %H:%M'), '') end,
 		              case when sample = '' then '' else ': ' || left(sample, 260) end)
-		from ops left join surge using (service, span_name, kind) where bad > 0 or not $2
-		order by coalesce(err_late, 0) - coalesce(err_early, 0) > 1 desc, bad desc,
+		from ops where bad > 0 or not $2
+		order by case trend when 'new' then 0 when 'steady' then 2 when 'long-lived' then 3 else 1 end, bad desc,
 		         coalesce(p95_late, 0) / greatest(coalesce(p95_early, p95_late, 1), 1) desc, n desc, service, span_name, kind`,
 		service, errorsOnly)
 	if err != nil {
 		return Result{}, err
 	}
-	return in.result("trace", lines, len(lines), "narrow by service, or errors only"), nil
+	lines, err = in.withCoverage(ctx, "traces", lines)
+	return in.result("trace", lines, len(lines), "narrow by service, or errors only"), err
 }
 
 // ServiceCall is one edge of the service map.
@@ -170,17 +193,20 @@ func (s *Store) ServiceMap(ctx context.Context, name string) (Result, []ServiceC
 		with edges as (
 			select p.service caller, c.service callee, count(*) n,
 			       count(*) filter (p.status ilike '%error%' or c.status ilike '%error%') bad,
-			       coalesce(quantile_cont(p.ms, 0.95), 0) p95
-			from traces c join traces p on c.parent_id = p.span_id and c.trace_id = p.trace_id
+			       coalesce(quantile_cont(p.ms, 0.95), 0) p95,
+			       count(*) filter (c.ts < lo + (hi - lo) / 3) early, count(*) filter (c.ts > hi - (hi - lo) / 3) late
+			from traces c join traces p on c.parent_id = p.span_id and c.trace_id = p.trace_id,
+			     (select min(ts) lo, max(ts) hi from traces)
 			where c.service <> p.service group by all
 		)
 		select caller, callee, n, bad, p95,
-		       format('{} -> {} calls={} errors={} p95={}ms', caller, callee, n, bad, round(p95, 1))
+		       format('{} -> {} calls={} errors={} p95={}ms, calls early {} late {}', caller, callee, n, bad, round(p95, 1), early, late)
 		from edges order by bad desc, n desc, caller, callee`)
 	if err != nil {
 		return Result{}, nil, err
 	}
-	return in.result("map", lines, len(lines), "quieter calls are left out"), calls, nil
+	lines, err = in.withCoverage(ctx, "traces", lines)
+	return in.result("map", lines, len(lines), "quieter calls are left out"), calls, err
 }
 
 // Metrics compares the first and last third of the incident and lists the biggest movers.
