@@ -18,9 +18,10 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"unicode/utf8"
 
 	_ "github.com/duckdb/duckdb-go/v2" // registers the "duckdb" driver
+
+	"github.com/HXRIkumar/rootline/internal/kube"
 )
 
 const (
@@ -157,7 +158,7 @@ func (in *incident) result(prefix string, lines []string, total int, hint string
 	res := Result{Items: []Item{}, Total: total}
 	size := 0
 	for _, line := range lines {
-		line = clip(oneLine(line), maxLine)
+		line = kube.Clip(oneLine(line), maxLine)
 		if len(res.Items) == maxItems || size+len(line) > maxTotal {
 			break
 		}
@@ -199,16 +200,6 @@ func (s *Store) Lookup(ctx context.Context, name string, ids []string) ([]Item, 
 var spaces = regexp.MustCompile(`\s+`)
 
 func oneLine(s string) string { return strings.TrimSpace(spaces.ReplaceAllString(s, " ")) }
-
-func clip(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	for n > 0 && !utf8.RuneStart(s[n]) {
-		n--
-	}
-	return s[:n] + "…"
-}
 
 // query runs a statement and formats each row into one fact.
 func (in *incident) query(ctx context.Context, format func(*sql.Rows) (string, error), q string, args ...any) ([]string, error) {
