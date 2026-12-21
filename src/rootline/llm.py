@@ -208,4 +208,4 @@ def _openai() -> AsyncOpenAI:
     key = os.environ.get("OPENAI_API_KEY") or dotenv_values(".env").get("OPENAI_API_KEY")
     if not key:
         raise ModelError("OPENAI_API_KEY is not set; run scripts/set-key.sh")
-    return AsyncOpenAI(api_key=key, timeout=120, max_retries=3)
+    return AsyncOpenAI(api_key=key, timeout=120, max_retries=8)  # rides out rate limits
