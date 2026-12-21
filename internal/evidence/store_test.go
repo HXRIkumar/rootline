@@ -90,7 +90,7 @@ func TestTimelinePutsTheCauseBeforeItsSymptoms(t *testing.T) {
 	if !strings.HasPrefix(got, "recorded: traces 10:00:00 to 10:09:00") {
 		t.Errorf("the timeline doesn't start with what was recorded:\n%s", got)
 	}
-	if !strings.Contains(got, "10:03:30 custom resource ops/Throttle/slow-web-a1b2c active, 2 events until 10:03:40") {
+	if !strings.Contains(got, "custom resource ops/Throttle/slow-web-d3e4f active from 10:03:30 to 10:03:40 (2 copies, 2 events)") {
 		t.Errorf("custom resource activity is missing:\n%s", got)
 	}
 	if strings.Contains(got, "poller") || strings.Contains(got, "Chatty") {
