@@ -18,3 +18,22 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: shellcheck scripts/*.sh
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with: {go-version-file: go.mod}
+      - run: test -z "$(gofmt -l cmd internal)"
+      - run: go vet ./...
+      - run: go test -race ./...
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: bufbuild/buf-action@v1
+        with: {setup_only: true}
+      - run: buf lint
+      - run: buf format --diff --exit-code
+      - name: Generated code matches the contract
+        run: buf generate && git diff --exit-code -- gen src/rootline/v1
