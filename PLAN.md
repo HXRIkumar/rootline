@@ -4,7 +4,7 @@ An AI incident investigator that runs on Kubernetes. It takes in alerts, groups 
 finds the cause (not the symptoms), shows its evidence, and says so when it isn't sure. It can fix the
 problem, but only after a person approves, and the cluster itself enforces that.
 
-Status: 22 Dec 2026. The core test system has run once on Hari's Mac (below); no rootline service is
+Status: 22 Dec 2026. The test system runs on Hari's Mac and passes its checks; no rootline service is
 built yet. *Measured* figures were measured on that Mac; *published* ones come from the linked source;
 the rest are estimates.
 
@@ -86,7 +86,7 @@ agent). The full system ships either way, and the README says which parts earned
 
 | # | Build | Done when |
 |---|---|---|
-| 1 | Test system: shop, Prometheus, Chaos Mesh (**ran once**), then Loki, Jaeger, Kafka, Neo4j | One command brings it up; memory recorded for each part |
+| 1 | Test system: shop, Prometheus, Loki, Jaeger, Chaos Mesh, Kafka, Neo4j. **Working** | `scripts/platform-up.sh` then `scripts/platform-check.sh`. Still to do: a run from an empty cluster |
 | 2 | Benchmark data: ITBench-AA and all of OpenRCA to Parquet, answers hidden, scorers, trivial baselines | One command prints the baseline table |
 | 3 | Protobuf contracts, Go toolserver (MCP + gRPC), saved-incident and live modes | Same tools answer from a file and from the cluster |
 | 4 | Investigator: hypotheses, verifier, "not sure", report schema | Development scores and measured cost per run |
@@ -97,10 +97,20 @@ agent). The full system ships either way, and the README says which parts earned
 
 The voice project is separate and can start any time after milestone 4.
 
-**Memory.** Stopping the other projects' containers matters most: today they used about 3.6 GB of
-Docker's 7.7 GB and the Mac's swap rose from 1.9 to 7.7 GB. Estimate for the full stack: 2.0 GB
-measured so far, plus about 3.2 GB for Loki, Jaeger, Kafka, Neo4j, KEDA and our services. That fits
-7.7 GB only when rootline has Docker to itself. We add parts one at a time and record each.
+**Memory, measured 22 Dec 2026** with every platform part running and rootline alone in Docker:
+
+| Part | Pod memory |
+|---|---|
+| Shop (12 services) | 998 MiB |
+| Neo4j | 570 MiB |
+| Kafka | 371 MiB |
+| Prometheus, Loki, Alloy, Jaeger, kube-state-metrics | 491 MiB |
+| Chaos Mesh, Kubernetes add-ons | 116 MiB |
+| **Total** | **2,546 MiB** |
+
+Docker's 7.7 GB still had 3.6 GB available for rootline's own services. This is an idle reading a few
+minutes after start; the numbers will grow with load. It only fits with the other projects' containers
+stopped (names in `data/stopped-containers.txt`).
 
 ## GPU plan: cap 55 units
 
@@ -147,8 +157,8 @@ measure it. The code stops at a hard spending limit.
 
 - **Benchmark shortcuts.** Many causes are injected-fault objects. Trivial baselines and our own fault
   suite, with chaos objects hidden from the agent, cover this.
-- **The full stack may not fit this Mac.** Then the heavy parts run in GitHub Actions or on a rented
-  machine for a day, with Hari's approval of the cost. Nothing is dropped silently.
+- **Memory under load is unknown.** If alert floods don't fit, the heavy parts run in GitHub Actions or
+  on a rented machine for a day, with Hari's approval of the cost.
 - **Transfer may fail.** RCAEval names a service; ITBench names a Kubernetes object. A negative result
   still gets published.
 - **Public answers.** Models may have seen these incidents in training. We can't rule it out.
@@ -156,8 +166,6 @@ measure it. The code stops at a hard spending limit.
 
 ## Needs Hari
 
-- Permission to keep the other projects' containers stopped while rootline's cluster runs.
-- Sign in to Colab, and start GPU sessions when asked.
-- A separate OpenAI key for rootline with a $5 limit, placed in `.env` by Hari.
+- Start GPU sessions in Colab when asked.
 - Approval before creating the GitHub repo (private by default).
 - About $5 more API credit before the full OpenRCA run (milestone 8), once the real cost is known.
