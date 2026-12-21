@@ -1,8 +1,10 @@
 """The only place that calls a language model, so the spending limit can't be bypassed."""
 
+import asyncio
 import fcntl
 import json
 import os
+import random
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -11,13 +13,14 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from dotenv import dotenv_values
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, RateLimitError
 from openai.lib._pydantic import to_strict_json_schema
 from pydantic import BaseModel, ValidationError
 
 MODEL = "gpt-6-luna"
 # USD per million tokens, checked 22 Dec 2026.
 PRICE = {"fresh": 0.10, "cached": 0.01, "written": 0.125, "output": 0.50}
+MAX_WAITS = 30  # rate limits to sit out before giving up, about ten minutes in all
 HARD_LIMIT_USD = 3.00  # Hari's limit for the project so far. Raising it needs his approval.
 
 
@@ -81,6 +84,7 @@ class Usage:
     cached_tokens: int = 0
     output_tokens: int = 0
     usd: float = 0.0
+    waited: float = 0.0  # seconds spent waiting for the provider's rate limit
 
 
 @dataclass
@@ -160,6 +164,17 @@ class Luna:
         raise ModelError(f"no usable {schema.__name__}")
 
     async def _send(self, payload: dict) -> Any:
+        """Sends one request. The rate limit is shared with other work, so a refusal means wait."""
+        for _ in range(MAX_WAITS):
+            try:
+                return await self._send_once(payload)
+            except RateLimitError:
+                pause = random.uniform(10, 30)
+                self.usage.waited += pause
+                await asyncio.sleep(pause)
+        return await self._send_once(payload)
+
+    async def _send_once(self, payload: dict) -> Any:
         # Two characters per token overestimates English and JSON, so the reservation is an upper bound.
         most = price(0, 0, len(json.dumps(payload)) // 2, self.max_output)
         call = self.ledger.reserve(most)
@@ -208,4 +223,4 @@ def _openai() -> AsyncOpenAI:
     key = os.environ.get("OPENAI_API_KEY") or dotenv_values(".env").get("OPENAI_API_KEY")
     if not key:
         raise ModelError("OPENAI_API_KEY is not set; run scripts/set-key.sh")
-    return AsyncOpenAI(api_key=key, timeout=120, max_retries=8)  # rides out rate limits
+    return AsyncOpenAI(api_key=key, timeout=120, max_retries=2)
