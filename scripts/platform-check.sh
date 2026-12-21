@@ -13,6 +13,7 @@ expect() { # name, text that must appear, command...
   if grep -q -- "$want" <<<"$got"; then echo "ok    $name" >"$out/$name"
   else echo "FAIL  $name: ${got:0:200}" >"$out/$name"; fi
 }
+# shellcheck disable=SC2016  # $b and $t belong to the shell inside the Kafka container
 kafka_roundtrip() {
   k -n rootline exec deploy/kafka -- sh -c '
     cd /opt/kafka/bin; b="--bootstrap-server kafka.rootline:9092"; t=check-$$

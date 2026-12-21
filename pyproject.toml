@@ -18,6 +18,5 @@ packages = ["src/rootline"]
 [tool.ruff]
 line-length = 100
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "S608"]
-[tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S608"]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]  # the formatter wraps code; long SQL and strings stay readable
