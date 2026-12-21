@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package rootline.v1;
+
+import "rootline/v1/events.proto";
+
+option go_package = "github.com/HXRIkumar/rootline/gen/rootline/v1;rootlinev1";
+
+// Incidents in a running cluster.
+service LiveService {
+  // Streams every update to every incident as it happens, starting with those still open.
+  rpc WatchIncidents(WatchIncidentsRequest) returns (stream WatchIncidentsResponse);
+  // Copies the evidence about an incident, so the evidence tools can read it under its ID.
+  rpc Freeze(FreezeRequest) returns (FreezeResponse);
+}
+
+message WatchIncidentsRequest {}
+message WatchIncidentsResponse {
+  Incident incident = 1;
+}
+
+message FreezeRequest {
+  Incident incident = 1;
+}
+message FreezeResponse {
+  string incident = 1; // the name to use with the evidence tools
+}
