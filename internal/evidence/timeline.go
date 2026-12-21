@@ -81,15 +81,16 @@ func (s *Store) Timeline(ctx context.Context, name string) (Result, error) {
 	}
 	// Operators and other add-ons act through custom resources. Their activity is easily lost among
 	// thousands of routine events, so it is listed by name, without the random suffix of each copy.
-	custom, err := collect(8, `
-		select min(ts) at_, format('custom resource {}/{}/{} active, {} events until {}: {}', coalesce(namespace, '-'), object_kind,
-		       min(object_name), count(*), strftime(max(ts), '%H:%M:%S'), left(coalesce(mode(message), mode(reason), ''), 140))
+	custom, err := in.query(ctx, textRow, `
+		select format('custom resource {}/{}/{} active from {} to {} ({} copies, {} events): {}', coalesce(namespace, '-'), object_kind,
+		       arg_max(object_name, ts), strftime(min(ts), '%H:%M:%S'), strftime(max(ts), '%H:%M:%S'), count(distinct object_name),
+		       count(*), left(coalesce(mode(message), mode(reason), ''), 120))
 		from events where object_name is not null and ts is not null and object_kind not in (select unnest($1::varchar[]))
-		group by namespace, object_kind, regexp_replace(object_name, '-[a-z0-9]{5}$', '') order by count(*) desc`, builtin)
+		group by namespace, object_kind, regexp_replace(object_name, '-[a-z0-9]{5}$', '') order by count(*) desc, 1 limit 8`, builtin)
 	if err != nil {
 		return Result{}, err
 	}
-	for _, more := range [][]moment{alerts, failures, warnings, custom} {
+	for _, more := range [][]moment{alerts, failures, warnings} {
 		all = append(all, more...)
 	}
 	sort.SliceStable(all, func(i, j int) bool { return all[i].at.Before(all[j].at) })
@@ -98,11 +99,11 @@ func (s *Store) Timeline(ctx context.Context, name string) (Result, error) {
 		lines[i] = m.at.UTC().Format(time.TimeOnly) + " " + m.text
 	}
 	// Keep the latest entries: recordings begin long before an incident does.
-	total := len(lines) + 1
+	total := len(lines) + 1 + len(custom)
 	if extra := total - maxItems; extra > 0 {
 		lines = lines[extra:]
 	}
-	lines = append([]string{"recorded: " + describe(coverage)}, lines...)
+	lines = append(append([]string{"recorded: " + describe(coverage)}, custom...), lines...)
 	return in.result("time", lines, total, "the earliest entries are left out"), nil
 }
 
