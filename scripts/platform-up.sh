@@ -26,7 +26,7 @@ for s in frontend checkoutservice productcatalogservice currencyservice payments
 done
 kubectl -n shop set resources deployment/cartservice --requests=memory=128Mi --limits=memory=256Mi >/dev/null
 
-kubectl apply -f deploy/platform/telemetry.yaml -f deploy/platform/data.yaml >/dev/null
+kubectl apply -f deploy/platform/telemetry.yaml -f deploy/platform/jaeger.yaml -f deploy/platform/data.yaml >/dev/null
 helm upgrade --install prometheus prometheus --repo https://prometheus-community.github.io/helm-charts \
   --version 31.3.1 -n observe -f deploy/platform/prometheus-values.yaml >/dev/null &
 helm upgrade --install chaos-mesh chaos-mesh --repo https://charts.chaos-mesh.org \
