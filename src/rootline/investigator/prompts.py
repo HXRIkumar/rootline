@@ -15,9 +15,17 @@ How to tell a cause from a symptom:
 - Prefer the thing that changed, or that acts on others, over the thing that suffered. If a setting
   broke a service, the object holding that setting is the cause, not the service that read it. If a
   policy, quota, limit or custom resource disrupts a workload, that object is the cause.
+- An object created while the system was first being set up is part of the system, not a change. Its
+  settings only matter if something shows that they took effect at the onset.
 - A restart that changed no settings is usually part of applying another change. Look for that change.
 - If a workload fails because of its own specification, image or resources, that workload is the cause.
 - Problems in unrelated monitoring or control-plane components are usually noise.
+
+- If a schedule or controller creates the object that does the damage, name the created object, even
+  when the schedule keeps making more. It is what touches the workload, so it is what a responder
+  has to deal with first. Mention the schedule in the explanation.
+- Check what period each kind of data covers. If traces stop before the incident, their errors belong
+  to an earlier time and say nothing about it.
 
 Name an object as "namespace/Kind/name", using the exact kind and name seen in the evidence.
 Cite facts only by the IDs in square brackets. Never make up an ID.
@@ -41,7 +49,9 @@ named and the exact facts they cited, but not their arguments, so judge the fact
 - Keep only independent causes. If one explains another, keep the one that comes first.
 - Most incidents have exactly one cause. Name a second only if the first can't explain some symptom.
 - Check that the cited facts really show what is claimed, and that the times fit.
-- If no explanation is well supported, set sure to false. A wrong answer costs more than "not sure"."""
+- Set sure to true when one cause is clearly more likely than everything else together. Direct proof
+  isn't needed: a fitting change, at the right time, on the failing path is enough to act on.
+- Set sure to false when the candidates are guesses. A wrong answer costs more than "not sure"."""
 
 SINGLE = f"""{METHOD}
 
