@@ -84,6 +84,18 @@ func (s *Store) Close() error {
 	return errors.Join(errs...)
 }
 
+// Forget closes an incident, so its files are read again the next time it is used.
+func (s *Store) Forget(name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	in, ok := s.incidents[name]
+	if !ok {
+		return nil
+	}
+	delete(s.incidents, name)
+	return in.db.Close()
+}
+
 // Incidents lists the incidents that can be investigated.
 func (s *Store) Incidents() ([]string, error) {
 	entries, err := os.ReadDir(s.root)
