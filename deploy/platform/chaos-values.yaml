@@ -1,0 +1,8 @@
+# k3s keeps its containerd socket here.
+chaosDaemon:
+  runtime: containerd
+  socketPath: /run/k3s/containerd/containerd.sock
+controllerManager:
+  replicaCount: 1
+dashboard: {create: false}
+dnsServer: {create: false}
