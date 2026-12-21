@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks that every part of the test system works, not just that it is running.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 export KUBECONFIG="${KUBECONFIG_ROOTLINE:-$PWD/data/kubeconfig}"
 k() { kubectl --request-timeout=25s "$@"; }
 get() { k get --raw "/api/v1/namespaces/observe/services/$1/proxy$2" 2>&1; }
