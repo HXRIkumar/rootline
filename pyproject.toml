@@ -3,7 +3,17 @@ name = "rootline"
 version = "0.1.0"
 description = "AI incident investigator for Kubernetes"
 requires-python = ">=3.13"
-dependencies = ["duckdb>=1.4", "grpcio>=1.76", "protobuf>=6.33", "pyyaml>=6"]
+dependencies = [
+    "duckdb>=1.4",
+    "grpcio>=1.76",
+    "langgraph==1.3.5",
+    "mcp>=2.4.0",
+    "openai==3.74.1",
+    "protobuf>=6.33",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6",
+]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.14"]
@@ -21,3 +31,6 @@ extend-exclude = ["src/rootline/v1"]  # generated from proto/
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["E501"]  # the formatter wraps code; long SQL and strings stay readable
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

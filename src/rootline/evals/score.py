@@ -66,6 +66,19 @@ class Answer:
         hits = [i for i, g in enumerate(self.groups) if any(_same(m, entity) for m in g)]
         return min(hits, key=lambda i: i not in self.causes, default=None)
 
+    def mentions(self, fact: str) -> bool:
+        """Whether a fact is about the cause or anything the answer says it affected."""
+        words = set(re.split(r"[\s/:=,;\"'()\[\]{}<>]+", fact)) - {""}
+        return any(_names(m, w) for g in self.groups for m in g for w in words)
+
+
+def _names(member: dict, name: str) -> bool:
+    if member.get("name") == name:
+        return True
+    # Answers describe pods as "checkout-.*"; a Deployment called "checkout" is the same workload.
+    names = [name] + ([f"{name}-x"] if member["kind"].lower() in WORKLOADS else [])
+    return any(re.match(f, n) for f in member.get("filter") or [] for n in names)
+
 
 def _same(member: dict, entity: Entity) -> bool:
     kind, wanted = entity.kind.lower(), member["kind"].lower()
@@ -74,11 +87,7 @@ def _same(member: dict, entity: Entity) -> bool:
     namespace = member.get("namespace")
     if kind != "namespace" and namespace and entity.namespace and namespace != entity.namespace:
         return False
-    if member.get("name") == entity.name:
-        return True
-    # Answers describe pods as "checkout-.*"; a Deployment called "checkout" is the same workload.
-    names = [entity.name] + ([f"{entity.name}-x"] if wanted in WORKLOADS else [])
-    return any(re.match(f, n) for f in member.get("filter") or [] for n in names)
+    return _names(member, entity.name)
 
 
 @dataclass(frozen=True)
