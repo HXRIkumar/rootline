@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	github.com/duckdb/duckdb-go/v2 v2.20001.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
+	github.com/neo4j/neo4j-go-driver/v5 v5.28.7
 	github.com/twmb/franz-go v1.22.4
 	github.com/twmb/franz-go/pkg/kadm v1.20.1
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261221231015-dc8d44c4873c
@@ -23,7 +24,6 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
-	github.com/neo4j/neo4j-go-driver/v5 v5.28.7 // indirect
 	github.com/pierrec/lz4/v4 v4.1.34 // indirect
 	github.com/segmentio/asm v1.1.3 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
