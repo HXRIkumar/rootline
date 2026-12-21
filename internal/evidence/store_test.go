@@ -36,14 +36,16 @@ func all(r Result) string {
 func TestTheMostTellingFactComesFirst(t *testing.T) {
 	s, ctx := evidencetest.Build(t), context.Background()
 	r, err := s.Alerts(ctx, "inc-1")
-	first(t, r, err, "HighErrors", "since 10:05:00", "2 of 2", "errors 9%")
+	first(t, r, err, "HighErrors", "since 10:05:00, cleared and fired again 1 times, latest from 10:07:00", "2 of 2", "errors 9%")
 	r, err = s.Events(ctx, "inc-1", EventsQuery{})
 	first(t, r, err, "Warning BackOff", "Pod/cart-1", "x9") // both messages are one fact
 	if strings.Contains(all(r), "-/-/-") {
 		t.Errorf("an event with no object and no message was shown:\n%s", all(r))
 	}
-	r, err = s.Logs(ctx, "inc-1", LogsQuery{})
-	first(t, r, err, "connection refused")
+	r, err = s.Logs(ctx, "inc-1", LogsQuery{Service: "web"})
+	if err != nil || !strings.Contains(r.Items[1].Text, "connection refused") {
+		t.Errorf("errors don't come first: %v\n%s", err, all(r))
+	}
 	if !strings.Contains(all(r), "x2 10:02:00-10:02:01") {
 		t.Errorf("similar lines were not grouped:\n%s", all(r))
 	}
@@ -78,15 +80,30 @@ func TestTimelinePutsTheCauseBeforeItsSymptoms(t *testing.T) {
 	}
 	got, last := all(r), -1
 	for _, want := range []string{"10:01:00 rolled out shop/Deployment/web", "10:02:00 warning BackOff", "10:04:00 edited shop/ConfigMap/flags",
-		"10:05:00 alert HighErrors began", "10:09:00 failures surge: cart cart.Get"} {
+		"10:07:00 alert HighErrors began", "10:09:00 failures surge: cart cart.Get"} {
 		at := strings.Index(got, want)
 		if at <= last {
 			t.Errorf("%q is missing or out of order in:\n%s", want, got)
 		}
 		last = at
 	}
+	if !strings.HasPrefix(got, "recorded: traces 10:00:00 to 10:09:00") {
+		t.Errorf("the timeline doesn't start with what was recorded:\n%s", got)
+	}
+	if !strings.Contains(got, "10:03:30 custom resource ops/Throttle/slow-web-a1b2c active, 2 events until 10:03:40") {
+		t.Errorf("custom resource activity is missing:\n%s", got)
+	}
 	if strings.Contains(got, "poller") || strings.Contains(got, "Chatty") {
 		t.Errorf("background trouble is in the timeline:\n%s", got)
+	}
+}
+
+func TestDataThatStopsEarlySaysSo(t *testing.T) {
+	r, err := evidencetest.Build(t).Logs(context.Background(), "inc-1", LogsQuery{})
+	first(t, r, err, "WARNING: logs stop at 10:02:02", "goes on until 10:09:00")
+	r, err = evidencetest.Build(t).Traces(context.Background(), "inc-1", "", false)
+	if err != nil || strings.Contains(all(r), "WARNING") {
+		t.Errorf("complete traces were reported as incomplete: %v\n%s", err, all(r))
 	}
 }
 

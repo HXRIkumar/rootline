@@ -35,10 +35,12 @@ func Build(t testing.TB) *evidence.Store {
 	}
 	exec(`insert into alerts values
 		('s1', '2026-01-01 10:05:00+00', 'firing', 'HighErrors', 'critical', 'shop', 'web', 'errors 5%', '{}'),
-		('s2', '2026-01-01 10:05:00+00', 'firing', 'HighErrors', 'critical', 'shop', 'web', 'errors 9%', '{}'),
+		('s2', '2026-01-01 10:07:00+00', 'firing', 'HighErrors', 'critical', 'shop', 'web', 'errors 9%', '{}'),
 		('s2', '2026-01-01 10:01:00+00', 'firing', 'Chatty', 'info', 'shop', null, 'noise', '{}')`)
 	exec(`insert into events values
 		('2026-01-01 10:00:00', 'shop', 'Pulled', 'image pulled', 'Normal', 1, 'Pod', 'cart-1', 'kubelet'),
+		('2026-01-01 10:03:30', 'ops', 'Updated', 'applied', 'Normal', 1, 'Throttle', 'slow-web-a1b2c', 'operator'),
+		('2026-01-01 10:03:40', 'ops', 'Updated', 'applied', 'Normal', 1, 'Throttle', 'slow-web-d3e4f', 'operator'),
 		('2026-01-01 10:02:00', 'shop', 'BackOff', 'restarting 1 of 5', 'Warning', 3, 'Pod', 'cart-1', 'kubelet'),
 		('2026-01-01 10:03:00', 'shop', 'BackOff', 'restarting 2 of 5', 'Warning', 9, 'Pod', 'cart-1', 'kubelet')`)
 	exec(`insert into objects values
