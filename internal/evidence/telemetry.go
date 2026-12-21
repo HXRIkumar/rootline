@@ -46,6 +46,8 @@ func (s *Store) Events(ctx context.Context, name string, q EventsQuery) (Result,
 			  and ($2 = '' or contains(lower(object_kind || '/' || object_name), lower($2)))
 			  and ($3 = '' or contains(lower(coalesce(reason, '') || ' ' || coalesce(message, '')), lower($3)))
 			  and (not $4 or type = 'Warning')
+			  -- Some exports repeat each event without its object or message. Those copies say nothing.
+			  and (object_name is not null or nullif(message, '') is not null)
 		)
 		select format('{} {} {}/{}/{} x{} {}-{}: {}', coalesce(type, '-'), coalesce(reason, '-'),
 		              coalesce(namespace, '-'), coalesce(object_kind, '-'), coalesce(object_name, '-'), greatest(count(*), max(coalesce(count, 1))),
@@ -109,6 +111,14 @@ func (s *Store) Traces(ctx context.Context, name, service string, errorsOnly boo
 			select t.*, t.ts < lo + (hi - lo) / 3 early, t.ts > hi - (hi - lo) / 3 late, status ilike '%error%' bad
 			from traces t, window_ where $1 = '' or contains(lower(service), lower($1))
 		),
+		slots as (
+			select service, span_name, kind, date_trunc('minute', ts) slot, count(*) filter (bad) bad from spans group by all
+		),
+		surge as ( -- the first minute with at least half as many failures as the worst minute
+			select service, span_name, kind, min(slot) surge_at from (
+				select *, max(bad) over (partition by service, span_name, kind) worst from slots
+			) where bad > 0 and bad * 2 >= worst group by all
+		),
 		ops as (
 			select service, span_name, kind, count(*) n, count(*) filter (bad) bad,
 			       quantile_cont(ms, 0.95) filter (early) p95_early, quantile_cont(ms, 0.95) filter (late) p95_late,
@@ -122,10 +132,11 @@ func (s *Store) Traces(ctx context.Context, name, service string, errorsOnly boo
 		              coalesce(service, '-'), coalesce(span_name, '-'), coalesce(kind, '-'), n, bad,
 		              coalesce(round(err_early, 1)::varchar, '-'), coalesce(round(err_late, 1)::varchar, '-'),
 		              coalesce(round(p95_early, 1)::varchar, '-'), coalesce(round(p95_late, 1)::varchar, '-'),
-		              case when first_bad is null then '' else strftime(first_bad, ', first error %H:%M:%S') end,
+		              case when first_bad is null then '' else strftime(first_bad, ', first error %H:%M:%S') || coalesce(strftime(surge_at, ', failures surge from %H:%M'), '') end,
 		              case when sample = '' then '' else ': ' || left(sample, 260) end)
-		from ops where bad > 0 or not $2
-		order by bad desc, coalesce(p95_late, 0) / greatest(coalesce(p95_early, p95_late, 1), 1) desc, n desc, service, span_name, kind`,
+		from ops left join surge using (service, span_name, kind) where bad > 0 or not $2
+		order by coalesce(err_late, 0) - coalesce(err_early, 0) > 1 desc, bad desc,
+		         coalesce(p95_late, 0) / greatest(coalesce(p95_early, p95_late, 1), 1) desc, n desc, service, span_name, kind`,
 		service, errorsOnly)
 	if err != nil {
 		return Result{}, err
