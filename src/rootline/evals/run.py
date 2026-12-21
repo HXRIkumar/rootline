@@ -14,6 +14,8 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+from openai import APIConnectionError, RateLimitError
+
 from rootline.evals.score import DEV, Answer, load_answers, score
 from rootline.investigator.graph import investigate, single_agent
 from rootline.investigator.report import Report
@@ -35,10 +37,18 @@ async def run_once(system: str, incident: int, run: int, ledger: Ledger, effort:
             row["tool_calls"] = len(tools.calls)
     except* BudgetExceeded:
         raise
-    except* Exception as group:  # a crash counts as a wrong answer, never as a missing one
-        row["error"] = repr(group.exceptions[0])[:300]
+    except* (RateLimitError, APIConnectionError) as group:
+        # Not the investigator's fault, so the run isn't recorded and happens again next time.
+        row["retry"] = repr(_first(group))[:200]
+    except* Exception as group:  # a crash of ours counts as a wrong answer, never as a missing one
+        row["error"] = repr(_first(group))[:300]
     row |= {"seconds": round(time.perf_counter() - started, 1), "usd": round(model.usage.usd, 6)}
     return row
+
+
+def _first(group: BaseExceptionGroup) -> BaseException:
+    error = group.exceptions[0]
+    return _first(error) if isinstance(error, BaseExceptionGroup) else error
 
 
 def grade(row: dict, answer: Answer) -> dict:
@@ -123,11 +133,14 @@ async def evaluate(args: argparse.Namespace) -> None:
     rows = [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
     done = {(r["system"], r["incident"], r["run"]) for r in rows}
     ledger, gate = Ledger(args.data / "ledger.jsonl"), asyncio.Semaphore(args.parallel)
-    before = ledger.spent()
+    before, skipped = ledger.spent(), []
 
     async def one(system: str, incident: int, run: int) -> None:
         async with gate:
             row = await run_once(system, incident, run, ledger, args.effort)
+        if "retry" in row:
+            skipped.append(row)
+            return
         rows.append(row)
         with log.open("a") as f:
             f.write(json.dumps(row) + "\n")
@@ -155,6 +168,8 @@ async def evaluate(args: argparse.Namespace) -> None:
         print(table(summaries))
         for name, s in summaries.items():
             print(name, {i: round(x, 2) for i, x in s["by_incident"].items()})
+        if skipped:
+            print(f"{len(skipped)} runs hit a provider limit and are not included; run this again")
         print(f"spent ${ledger.spent() - before:.4f}; ${ledger.spent():.4f} in total")
 
 
@@ -163,7 +178,7 @@ def main() -> None:
     parser.add_argument("--name", required=True, help="results are saved in results/<name>")
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--runs", type=int, default=3)
-    parser.add_argument("--parallel", type=int, default=6)
+    parser.add_argument("--parallel", type=int, default=3)
     parser.add_argument("--effort", default="low")
     parser.add_argument("--systems", nargs="+", default=list(SYSTEMS), choices=SYSTEMS)
     # Only development incidents are allowed here. The test set needs its own, deliberate command.
