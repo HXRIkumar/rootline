@@ -37,3 +37,16 @@ jobs:
       - run: buf format --diff --exit-code
       - name: Generated code matches the contract
         run: buf generate && git diff --exit-code -- gen src/rootline/v1
+  replay:
+    # Runs against a real broker, because the in-process test broker can't prove everything.
+    runs-on: ubuntu-latest
+    services:
+      kafka:
+        image: apache/kafka:4.4.0
+        ports: ["9092:9092"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with: {go-version-file: go.mod}
+      - run: go run ./internal/evidence/evidencetest/write /tmp/incidents
+      - run: go run ./cmd/replay -saved /tmp/incidents/inc-1 -times 3
