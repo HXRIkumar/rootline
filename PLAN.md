@@ -1,10 +1,12 @@
 # Rootline: plan
 
-An AI incident investigator. Given an incident, it names the cause (not the symptoms), shows the
-evidence, and says so when it isn't sure. Fixes happen only after a person approves them.
+An AI incident investigator that runs on Kubernetes. It takes in alerts, groups them into incidents,
+finds the cause (not the symptoms), shows its evidence, and says so when it isn't sure. It can fix the
+problem, but only after a person approves, and the cluster itself enforces that.
 
-Status: plan only, 22 Dec 2026. Nothing below is built. Figures marked *measured* were measured on
-Hari's Mac today; *published* ones come from the linked source; the rest are estimates.
+Status: 22 Dec 2026. The core test system has run once on Hari's Mac (below); no rootline service is
+built yet. *Measured* figures were measured on that Mac; *published* ones come from the linked source;
+the rest are estimates.
 
 ## The question
 
@@ -21,14 +23,49 @@ than one agent with a shell, and are they worth their cost?
 | Query over its 180,013 spans | 4 ms; peak memory of the conversion script 1.0 GB | measured |
 | "Always answer flagd-config", no investigation | right on 5 of 12 development incidents | measured |
 | RCAEval | 735 labelled failures, 3.4 GB | [README](https://github.com/phamquiluan/RCAEval) |
-| OpenRCA | recommends 80 GB disk, 32 GB memory | [README](https://github.com/microsoft/OpenRCA) |
-| This Mac | M4, 24 GB memory, 89 GB free disk, already swapping | measured |
+| OpenRCA, all 335 cases | 68.65 GB raw; about 8.2 GB as Parquet, estimated from 25 MB samples | measured, estimated |
+| Shop + Prometheus + Chaos Mesh on k3d | shop's 12 pods, Prometheus and Chaos Mesh, about 1.0 GiB of pod memory | measured |
+| 800 ms delay injected into the product catalogue | storefront went to 0.83 s, then recovered | measured, 6 requests each |
+| This Mac | M4, 24 GB memory, 87 GB free disk | measured |
 
-Two consequences:
+What follows from this:
 
-1. **No cluster is needed for the first results.** The incidents are files.
-2. **The headline score alone is not trustworthy.** A constant guess does well on our development
-   incidents. We always print that baseline and report flagd and non-flagd incidents separately.
+1. **Everything stays in scope.** Kubernetes, Kafka, gRPC, Neo4j, both benchmarks in full.
+2. **OpenRCA fits.** Download one file, convert it, delete the raw copy, repeat. DuckDB reads from disk
+   under a fixed memory limit, so 32 GB of memory isn't needed.
+3. **The headline benchmark score alone is not trustworthy.** A constant guess does well on our
+   development incidents. We always print that baseline and report flagd and non-flagd incidents
+   separately.
+
+## Architecture
+
+```
+ Prometheus alerts ─┐
+ Kubernetes events ─┼─► intake (Go) ─► Kafka ─► correlator (Go) ─► Kafka: incidents
+ Deploys ───────────┘                    │                             │
+                                  recorded for replay                  ▼
+ Traces + pod state ─► mapper (Go) ─► Neo4j ◄──────────── investigator (Python, LangGraph)
+                                                           one agent per hypothesis + verifier
+ Prometheus, Loki, Jaeger, Kubernetes ◄─ toolserver (Go) ◄──── MCP (agents), gRPC (services)
+                                                                       │ report + proposed fix
+ Person approves in the console ─► operator (Go) ─► applies the fix ◄──┘
+```
+
+| Part | Job | Why this technology |
+|---|---|---|
+| intake, correlator (Go) | Take in alert floods and merge them into incidents | Kafka absorbs bursts and lets evals replay the exact same input |
+| Protobuf + gRPC | One typed contract between the Go services and Python; streams evidence and progress | A schema change breaks the build, not a live incident |
+| toolserver (Go, client-go) | Read-only metrics, logs, traces and cluster tools with size limits, over MCP and gRPC | One implementation serves both the agents and the other services |
+| mapper + Neo4j | Service map and incident memory, with valid-from and valid-to on every link | Multi-step dependency questions, and spotting memory that has gone stale |
+| investigator (LangGraph) | Hypotheses in parallel, saved state, independent verifier, schema-checked report | Survives a crash halfway; pauses for approval |
+| operator (Go, custom resources) | Runs an approved fix, then checks recovery and rolls back if it failed | The investigator's account *cannot* write to the cluster, whatever a prompt says |
+| KEDA | Adds investigators when incidents queue up in Kafka | Measured in the alert-flood test |
+| OpenTelemetry | Traces rootline itself: time, tokens and cost per step | Shows where an investigation spent its time |
+| Helm + GitHub Actions on k3d | One-command install; real-cluster test on pull requests | Runs from a fresh clone |
+| Console (TypeScript) | Live incident, evidence and approval | The demo |
+
+Every part also has a simpler version as an ablation (JSONL instead of Kafka, no graph, no memory, one
+agent). The full system ships either way, and the README says which parts earned their place.
 
 ## Evaluation rules
 
@@ -43,23 +80,27 @@ Two consequences:
 - **28 test incidents is small.** Intervals will be roughly ±18 points, so we compare systems on the
   same incidents and claim only differences the interval supports.
 
+- **OpenRCA:** all 335 cases, scored with its own rules, development cases fixed before tuning.
+
 ## Milestones
 
 | # | Build | Done when |
 |---|---|---|
-| 1 | Converter, answer-hiding, scorer, two trivial baselines | One command prints the baseline table from a fresh clone |
-| 2 | One Luna agent with short, typed tools (alerts, events, objects, logs, traces, metrics) | Development score and measured cost per run |
-| 3 | Service map, one agent per hypothesis, verifier, "not sure" | Each part's effect shown on development incidents |
-| 4 | GPU: open models, ablations, trained small model | Table of all configurations with units used |
-| 5 | Test set, run once per final configuration | README results with intervals and where we lose |
-| – | **Pause for the voice project** | – |
-| 6 | Live system: k3d, Online Boutique, Prometheus, Loki, a trace store, Chaos Mesh | Fits the memory gate below |
-| 7 | Go MCP server (read-only), Kafka intake and replay, Neo4j with valid-from/valid-to memory | A replayed incident gives identical inputs |
-| 8 | Own fault suite, 10 fault types x 8 runs; memory ablation; log-injection attacks | Published with a failure taxonomy |
-| 9 | OpenRCA, one system only, if disk allows | Result, or a stated reason for skipping |
+| 1 | Test system: shop, Prometheus, Chaos Mesh (**ran once**), then Loki, Jaeger, Kafka, Neo4j | One command brings it up; memory recorded for each part |
+| 2 | Benchmark data: ITBench-AA and all of OpenRCA to Parquet, answers hidden, scorers, trivial baselines | One command prints the baseline table |
+| 3 | Protobuf contracts, Go toolserver (MCP + gRPC), saved-incident and live modes | Same tools answer from a file and from the cluster |
+| 4 | Investigator: hypotheses, verifier, "not sure", report schema | Development scores and measured cost per run |
+| 5 | intake, correlator, mapper, Neo4j memory, exact replay | A replayed incident gives identical inputs |
+| 6 | Operator, approval, rollback check, console, KEDA, tracing | Injected fault to approved fix, live, on video |
+| 7 | GPU work: open models, ablations, trained small model | Table of every configuration with units used |
+| 8 | Full evaluation: ITBench-AA, OpenRCA, own suite (10+ fault types x 8 runs), alert floods, log-injection attacks | README results with intervals, failure taxonomy, and where we lose |
 
-**Memory gate (milestone 6):** not measured yet. Add components one at a time, record each, and stop
-at 12 GB in total. Never run while the other thread has Docker or a cluster running.
+The voice project is separate and can start any time after milestone 4.
+
+**Memory.** Stopping the other projects' containers matters most: today they used about 3.6 GB of
+Docker's 7.7 GB and the Mac's swap rose from 1.9 to 7.7 GB. Estimate for the full stack: 2.0 GB
+measured so far, plus about 3.2 GB for Loki, Jaeger, Kafka, Neo4j, KEDA and our services. That fits
+7.7 GB only when rootline has Docker to itself. We add parts one at a time and record each.
 
 ## GPU plan: cap 55 units
 
@@ -93,36 +134,29 @@ Price: $0.10 in, $0.01 cached, $0.50 out per million tokens (from Switchboard's 
 | Use | Runs | At $0.013 a run |
 |---|---|---|
 | Development, about 6 rounds x 12 incidents | 72 | $0.94 |
-| Test: single-agent baseline, 28 x 3 | 84 | $1.09 |
-| Test: full rootline, 28 x 3 | 84 | $1.09 |
-| **Planned** | **240** | **$3.12** |
-| **Reserve** (voice tests, cause matching) | | **$1.88** |
+| ITBench-AA test: single-agent baseline, 28 x 3 | 84 | $1.09 |
+| ITBench-AA test: full rootline, 28 x 3 | 84 | $1.09 |
+| **Planned from the first $5** | **240** | **$3.12** |
+| Reserve (own fault suite, 80 runs = $1.04, and matching) | | $1.88 |
+| **OpenRCA, all 335 cases x 1: needs about $5 more** | 335 | $4.36 |
 
 $0.013 is an estimate: about 200k input tokens, mostly cached, and 10k output. The first 12 runs
 measure it. The code stops at a hard spending limit.
-
-## Each technology's job
-
-| Technology | Job | Simpler option it must beat |
-|---|---|---|
-| DuckDB + Parquet | Query saved incidents on a laptop | – |
-| Go MCP server | Read-only, size-limited tools over a live cluster | Python functions |
-| Kafka | Take in alerts, group floods, replay exactly | A JSONL file |
-| Neo4j | Service map and memory that knows when a fact expired | An in-memory graph (used until milestone 7) |
-| LangGraph | Parallel hypotheses, saved state, human approval | A plain loop |
-
-If the simpler option wins, the README says so.
 
 ## Risks
 
 - **Benchmark shortcuts.** Many causes are injected-fault objects. Trivial baselines and our own fault
   suite, with chaos objects hidden from the agent, cover this.
+- **The full stack may not fit this Mac.** Then the heavy parts run in GitHub Actions or on a rented
+  machine for a day, with Hari's approval of the cost. Nothing is dropped silently.
 - **Transfer may fail.** RCAEval names a service; ITBench names a Kubernetes object. A negative result
   still gets published.
 - **Public answers.** Models may have seen these incidents in training. We can't rule it out.
 
 ## Needs Hari
 
+- Permission to keep the other projects' containers stopped while rootline's cluster runs.
 - Sign in to Colab, and start GPU sessions when asked.
 - A separate OpenAI key for rootline with a $5 limit, placed in `.env` by Hari.
 - Approval before creating the GitHub repo (private by default).
+- About $5 more API credit before the full OpenRCA run (milestone 8), once the real cost is known.
