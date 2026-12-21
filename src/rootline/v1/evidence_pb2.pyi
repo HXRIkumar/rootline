@@ -34,6 +34,18 @@ class ListIncidentsResponse(_message.Message):
     incidents: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, incidents: _Optional[_Iterable[str]] = ...) -> None: ...
 
+class TimelineRequest(_message.Message):
+    __slots__ = ("incident",)
+    INCIDENT_FIELD_NUMBER: _ClassVar[int]
+    incident: str
+    def __init__(self, incident: _Optional[str] = ...) -> None: ...
+
+class TimelineResponse(_message.Message):
+    __slots__ = ("result",)
+    RESULT_FIELD_NUMBER: _ClassVar[int]
+    result: Result
+    def __init__(self, result: _Optional[_Union[Result, _Mapping[_Any, _Any]]] = ...) -> None: ...
+
 class AlertsRequest(_message.Message):
     __slots__ = ("incident",)
     INCIDENT_FIELD_NUMBER: _ClassVar[int]
