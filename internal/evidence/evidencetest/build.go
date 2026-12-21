@@ -68,6 +68,10 @@ func Build(t testing.TB) *evidence.Store {
 	for _, name := range []string{"alerts", "events", "logs", "traces", "metrics", "objects"} {
 		exec("insert into " + name + " select t.* from (select 1) left join " + name + " t on false")
 	}
+	exec(`insert into traces select timestamp '2026-01-01 10:00:00' + interval (i) minute, 'p' || i, 'p', '', 'Poll', 'Client', 'poller',
+		3, case when i % 2 = 0 then 'Error' else 'Unset' end, '', null, null from range(10) r(i)`)
+	exec(`insert into traces select timestamp '2026-01-01 10:00:00' + interval (i * 9) minute, 'w' || i, 'w', '', 'Watch', 'Client', 'watcher',
+		600000, 'Error', 'deadline exceeded', null, null from range(2) r(i)`)
 	exec(`insert into metrics select timestamp '2026-01-01 10:00:00' + interval (i) minute, 'memory', case when i < 6 then 10 else 100 end, 'pod', 'cart-1', 'shop', null, null, null, null from range(10) r(i)`)
 	exec(`insert into metrics select timestamp '2026-01-01 10:00:00' + interval (i) minute, 'cpu', 1, 'pod', 'cart-1', 'shop', null, null, null, null from range(10) r(i)`)
 	for _, name := range evidence.Tables {
