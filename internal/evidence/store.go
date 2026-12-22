@@ -9,7 +9,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
@@ -174,7 +174,7 @@ func (in *incident) result(prefix string, lines []string, total int, hint string
 		if len(res.Items) == maxItems || size+len(line) > maxTotal {
 			break
 		}
-		id := newID(prefix, line)
+		id := in.newID(prefix, line)
 		in.issued[id] = line
 		res.Items = append(res.Items, Item{ID: id, Text: line})
 		size += len(line)
@@ -185,9 +185,16 @@ func (in *incident) result(prefix string, lines []string, total int, hint string
 	return res
 }
 
-func newID(prefix, text string) string {
+// newID derives a short number from the content. Models copy "E482913" reliably; they often mistype
+// longer codes, which made real evidence look invented.
+func (in *incident) newID(prefix, text string) string {
 	sum := sha256.Sum256([]byte(prefix + "\x00" + text))
-	return prefix + "-" + hex.EncodeToString(sum[:4])
+	for n := binary.BigEndian.Uint32(sum[:4]); ; n++ {
+		id := fmt.Sprintf("E%06d", n%1_000_000)
+		if known, taken := in.issued[id]; !taken || known == text {
+			return id // two facts with one number is rare, and then the second takes the next one
+		}
+	}
 }
 
 // Lookup returns the text behind evidence IDs, and the IDs this server never handed out.

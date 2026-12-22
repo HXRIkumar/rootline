@@ -2,9 +2,12 @@ import asyncio
 import json
 from types import SimpleNamespace as NS
 
+import httpx
 import pytest
+from openai import RateLimitError
 from pydantic import BaseModel
 
+from rootline import llm
 from rootline.llm import HARD_LIMIT_USD, BudgetExceeded, Ledger, Luna, price
 
 
@@ -86,3 +89,18 @@ def test_a_reply_that_does_not_fit_is_asked_again(tmp_path):
     luna = Luna(Ledger(tmp_path / "l.jsonl"), fake)
     assert asyncio.run(ask(luna)).parsed.text == "ok"
     assert luna.usage.calls == 2
+
+
+def test_a_rate_limit_is_waited_out_without_paying(tmp_path, monkeypatch):
+    pauses = []
+
+    async def no_sleep(seconds):
+        if seconds:
+            pauses.append(seconds)
+
+    monkeypatch.setattr(llm.asyncio, "sleep", no_sleep)
+    refused = httpx.Response(429, request=httpx.Request("POST", "https://example.test"))
+    limit = RateLimitError("slow down", response=refused, body=None)
+    luna = Luna(Ledger(tmp_path / "l.jsonl"), FakeOpenAI(limit, limit, '{"text": "ok"}'))
+    assert asyncio.run(ask(luna)).parsed.text == "ok"
+    assert len(pauses) == 2 and luna.usage.waited == sum(pauses) and luna.usage.calls == 1

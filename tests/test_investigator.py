@@ -3,7 +3,7 @@ import asyncio
 import pytest
 
 from rootline.investigator import prompts
-from rootline.investigator.graph import MAX_TURNS, investigate, single_agent
+from rootline.investigator.graph import CONFIDENT, MAX_TURNS, investigate, single_agent, team
 from rootline.investigator.report import Cause, Finding, Hypotheses, Verdict, check
 from rootline.llm import Reply, Usage
 
@@ -42,6 +42,8 @@ class FakeEvidence:
 class FakeModel:
     """Answers by schema. Investigators call one tool first unless told to never stop."""
 
+    effort = "low"
+
     def __init__(self, final, never_stop=False):
         self.final, self.never_stop = final, never_stop
         self.usage, self.seen = Usage(), []
@@ -61,7 +63,7 @@ class FakeModel:
 
 def test_hypotheses_are_tested_separately_then_verified():
     model = FakeModel(verdict(cause()))
-    report = asyncio.run(investigate(model, FakeEvidence(), "inc-1"))
+    report = asyncio.run(team(model, FakeEvidence(), "inc-1"))
     assert report.sure and report.named == ["shop/ConfigMap/limits"]
     roles = [s for s, _, _ in model.seen]
     assert roles.count(prompts.INVESTIGATE) == 4  # two hypotheses, two turns each
@@ -77,15 +79,13 @@ def test_the_verifier_sees_facts_and_not_arguments():
             return reply
 
     model = Persuasive(verdict(cause()))
-    asyncio.run(investigate(model, FakeEvidence(), "inc-1"))
+    asyncio.run(team(model, FakeEvidence(), "inc-1"))
     shown = model.seen[-1][1]
     assert "edited shop/ConfigMap/limits" in shown and "TRUST ME" not in shown
 
 
 def test_not_sure_names_nothing():
-    report = asyncio.run(
-        investigate(FakeModel(verdict(cause(), sure=False)), FakeEvidence(), "inc-1")
-    )
+    report = asyncio.run(team(FakeModel(verdict(cause(), sure=False)), FakeEvidence(), "inc-1"))
     assert report.named == [] and report.causes  # the candidate is kept for the reader
 
 
@@ -119,3 +119,27 @@ def test_confidence_stays_between_0_and_1():
 def test_causes_are_ordered_by_confidence():
     named = check("i", verdict(cause("a/Pod/x", confidence=0.2), cause("a/Pod/y")), FACTS).named
     assert named == ["a/Pod/y", "a/Pod/x"]
+
+
+@pytest.mark.parametrize(
+    ("first", "escalated"),
+    [
+        (verdict(cause(confidence=CONFIDENT)), False),
+        (verdict(cause(confidence=CONFIDENT - 0.1)), True),
+        (verdict(cause(), sure=False), True),
+        (verdict(), True),
+    ],
+)
+def test_the_team_is_called_only_when_the_first_agent_is_not_confident(first, escalated):
+    model = FakeModel(first)
+    report = asyncio.run(investigate(model, FakeEvidence(), "inc-1"))
+    assert report.escalated == escalated
+    assert (prompts.VERIFY in [s for s, _, _ in model.seen]) == escalated
+    assert model.effort == ("medium" if escalated else "low")
+
+
+def test_the_team_never_sees_the_first_answer():
+    model = FakeModel(verdict(cause("shop/Pod/red-herring", confidence=0.3)))
+    asyncio.run(investigate(model, FakeEvidence(), "inc-1"))
+    after_first = [text for system, text, _ in model.seen if system != prompts.SINGLE]
+    assert after_first and not any("red-herring" in text for text in after_first)
