@@ -6,7 +6,7 @@ import (
 )
 
 func TestAnswersAreLimitedInSize(t *testing.T) {
-	in := &incident{issued: map[string]string{}}
+	in := &incident{issued: map[string]Item{}}
 	lines := make([]string, 500)
 	for i := range lines {
 		lines[i] = strings.Repeat("é", 1000) + string(rune('a'+i%26))

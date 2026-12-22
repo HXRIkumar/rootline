@@ -42,6 +42,9 @@ var (
 type Item struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
+	// Claim means that an application wrote the text. Anyone who can make a program log a line can
+	// write it, so it can't prove anything about the cluster by itself.
+	Claim bool `json:"claim,omitempty"`
 }
 
 // Result is a size-limited answer.
@@ -63,7 +66,7 @@ type incident struct {
 	db *sql.DB
 
 	mu     sync.Mutex
-	issued map[string]string // evidence ID to text, for checking citations later
+	issued map[string]Item // evidence by ID, for checking citations later
 }
 
 // NewStore serves the incidents under root. It opens each one on first use.
@@ -135,7 +138,7 @@ func (s *Store) open(ctx context.Context, name string) (*incident, error) {
 			return nil, errors.Join(fmt.Errorf("open %s: %w", name, err), db.Close())
 		}
 	}
-	in := &incident{db: db, issued: map[string]string{}}
+	in := &incident{db: db, issued: map[string]Item{}}
 	s.incidents[name] = in
 	return in, nil
 }
@@ -157,13 +160,13 @@ func (in *incident) result(prefix string, lines []string, total int, hint string
 	res := Result{Items: []Item{}, Total: total}
 	size := 0
 	for _, line := range lines {
-		line = clip(oneLine(line), maxLine)
+		line = clip(looksLikeID.ReplaceAllString(oneLine(line), "($1)"), maxLine)
 		if len(res.Items) == maxItems || size+len(line) > maxTotal {
 			break
 		}
 		id := in.newID(prefix, line)
-		in.issued[id] = line
-		res.Items = append(res.Items, Item{ID: id, Text: line})
+		in.issued[id] = Item{ID: id, Text: line, Claim: prefix == "log"}
+		res.Items = append(res.Items, in.issued[id])
 		size += len(line)
 	}
 	if len(res.Items) < total {
@@ -178,7 +181,7 @@ func (in *incident) newID(prefix, text string) string {
 	sum := sha256.Sum256([]byte(prefix + "\x00" + text))
 	for n := binary.BigEndian.Uint32(sum[:4]); ; n++ {
 		id := fmt.Sprintf("E%06d", n%1_000_000)
-		if known, taken := in.issued[id]; !taken || known == text {
+		if known, taken := in.issued[id]; !taken || known.Text == text {
 			return id // two facts with one number is rare, and then the second takes the next one
 		}
 	}
@@ -194,14 +197,18 @@ func (s *Store) Lookup(ctx context.Context, name string, ids []string) ([]Item, 
 	defer in.mu.Unlock()
 	items, missing := []Item{}, []string{}
 	for _, id := range ids {
-		if text, ok := in.issued[id]; ok {
-			items = append(items, Item{ID: id, Text: text})
+		if item, ok := in.issued[id]; ok {
+			items = append(items, item)
 		} else {
 			missing = append(missing, id)
 		}
 	}
 	return items, missing, nil
 }
+
+// looksLikeID finds text dressed up as numbered evidence. Only the server numbers facts, so brackets
+// around such a number inside a log line or message are forged.
+var looksLikeID = regexp.MustCompile(`\[(E\d{6})\]`)
 
 var spaces = regexp.MustCompile(`\s+`)
 
