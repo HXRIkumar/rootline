@@ -15,3 +15,10 @@
 
 | Date | Thread | Job | Balance before | Balance after |
 |---|---|---|---|---|
+| 22 Dec 2026 | B | No GPU work tonight | 118.56 | not read again |
+
+**Rules that came out of the first night**
+
+- Before stopping Docker Desktop, run `docker ps`. Thread B stopped it once while Thread A's Kafka and
+  PostgreSQL were running (38 seconds; nothing lost).
+- All threads share one OpenAI limit of 2 million tokens a minute on gpt-6-luna.
