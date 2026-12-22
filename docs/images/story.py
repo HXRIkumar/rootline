@@ -167,7 +167,11 @@ def main() -> None:
     shots += [(frame(len(ALERTS), n, 0, run), 650) for n in range(1, len(STEPS) + 1)]
     shots += [(frame(len(ALERTS), 4, n, run), ms) for n, ms in ((1, 2600), (2, 2600), (3, 5500))]
     small = [im.resize((1320, 750), Image.LANCZOS) for im, _ in shots]
-    palette = small[-1].quantize(96)
+    # One palette for the whole film, taken from a busy moment, the investigation and the answer.
+    sample = Image.new("RGB", (1320, 2250))
+    for i, n in enumerate((len(ALERTS), len(ALERTS) + 3, -1)):
+        sample.paste(small[n], (0, 750 * i))
+    palette = sample.quantize(160)
     images = [im.quantize(palette=palette, dither=Image.Dither.NONE) for im in small]
     images[0].save(
         HERE / "story.gif",
