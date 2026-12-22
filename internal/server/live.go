@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"time"
 
 	"github.com/twmb/franz-go/pkg/kgo"
@@ -12,6 +14,7 @@ import (
 	pb "github.com/HXRIkumar/rootline/gen/rootline/v1"
 	"github.com/HXRIkumar/rootline/internal/bus"
 	"github.com/HXRIkumar/rootline/internal/evidence"
+	"github.com/HXRIkumar/rootline/internal/fix"
 	"github.com/HXRIkumar/rootline/internal/live"
 )
 
@@ -84,4 +87,19 @@ func (l Live) Freeze(ctx context.Context, q *pb.FreezeRequest) (*pb.FreezeRespon
 		return nil, fail(err)
 	}
 	return &pb.FreezeResponse{Incident: id}, fail(l.Store.Forget(id))
+}
+
+// ProposeFix writes down how to undo the cause. Having nothing to propose is an answer, not an error.
+func (l Live) ProposeFix(ctx context.Context, q *pb.ProposeFixRequest) (*pb.ProposeFixResponse, error) {
+	if q.GetIncident() == nil {
+		return nil, status.Error(codes.InvalidArgument, "no incident")
+	}
+	f, err := l.Cluster.ProposeFix(ctx, q.GetIncident(), q.GetCause(), q.GetWhy())
+	if errors.Is(err, live.ErrNoFix) {
+		return &pb.ProposeFixResponse{NoFix: strings.TrimPrefix(err.Error(), live.ErrNoFix.Error()+": ")}, nil
+	}
+	if err != nil {
+		return nil, fail(err)
+	}
+	return &pb.ProposeFixResponse{Name: f.Name, Changes: fix.Describe(f.Spec.Changes)}, nil
 }

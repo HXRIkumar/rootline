@@ -12,6 +12,8 @@ service LiveService {
   rpc WatchIncidents(WatchIncidentsRequest) returns (stream WatchIncidentsResponse);
   // Copies the evidence about an incident, so the evidence tools can read it under its ID.
   rpc Freeze(FreezeRequest) returns (FreezeResponse);
+  // Proposes to undo what changed in the object at fault. Nothing happens until a person approves.
+  rpc ProposeFix(ProposeFixRequest) returns (ProposeFixResponse);
 }
 
 message WatchIncidentsRequest {}
@@ -24,4 +26,15 @@ message FreezeRequest {
 }
 message FreezeResponse {
   string incident = 1; // the name to use with the evidence tools
+}
+
+message ProposeFixRequest {
+  Incident incident = 1;
+  string cause = 2; // "namespace/Kind/name"
+  string why = 3; // shown to the person who decides
+}
+message ProposeFixResponse {
+  string name = 1; // of the Fix object, or empty if there is nothing rootline can undo
+  repeated string changes = 2; // every setting it would change
+  string no_fix = 3; // why there is no fix to propose
 }

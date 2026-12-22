@@ -1,0 +1,142 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
+  name: fixes.rootline.hxrikumar.github.io
+spec:
+  group: rootline.hxrikumar.github.io
+  names:
+    kind: Fix
+    listKind: FixList
+    plural: fixes
+    singular: fix
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.target.name
+      name: Target
+      type: string
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.approvedBy
+      name: Approved by
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Fix is a proposed repair.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: FixSpec can't be edited, so what a person approves is what
+              runs.
+            properties:
+              alerts:
+                description: Alerts that should stop once this has worked.
+                items:
+                  type: string
+                type: array
+              changes:
+                description: Changes are worked out by code from the recorded history,
+                  never written by a model.
+                items:
+                  description: Change sets one part of the target.
+                  properties:
+                    from:
+                      description: From is the value now, as JSON. The fix is refused
+                        if this is no longer true. Empty means not set.
+                      type: string
+                    path:
+                      description: Path of the setting, such as /spec/replicas. List
+                        items go by name. Empty means the whole object.
+                      type: string
+                    to:
+                      description: To is the value to set, as JSON. Empty means remove
+                        it.
+                      type: string
+                  required:
+                  - path
+                  type: object
+                maxItems: 50
+                minItems: 1
+                type: array
+              incident:
+                type: string
+              target:
+                description: Target names the object to fix.
+                properties:
+                  kind:
+                    type: string
+                  name:
+                    type: string
+                  namespace:
+                    type: string
+                required:
+                - kind
+                - name
+                - namespace
+                type: object
+              why:
+                description: Why is the investigator's explanation. A model wrote
+                  it.
+                maxLength: 2000
+                type: string
+            required:
+            - changes
+            - incident
+            - target
+            - why
+            type: object
+            x-kubernetes-validations:
+            - message: a proposed fix can't be edited
+              rule: self == oldSelf
+          status:
+            description: FixStatus is written by the operator only.
+            properties:
+              appliedAt:
+                format: date-time
+                type: string
+              approvedBy:
+                type: string
+              finishedAt:
+                format: date-time
+                type: string
+              message:
+                type: string
+              phase:
+                description: Phase says how far a fix has come.
+                type: string
+              quietSince:
+                format: date-time
+                type: string
+            type: object
+        required:
+        - metadata
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

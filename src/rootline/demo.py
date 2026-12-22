@@ -4,12 +4,16 @@
     python -m rootline.demo       in another
 
 Rootline is never told which fault was injected, or that one was.
+
+With --fix it also approves the proposed fix, in place of a person, and waits to see what happens.
+With --fix-the-wrong-thing it approves undoing the harmless change instead, which must be taken back.
 """
 
 import argparse
 import asyncio
 import json
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -18,7 +22,7 @@ import grpc
 import yaml
 
 from rootline.evals.score import Answer, score
-from rootline.live import describe, investigate_incident
+from rootline.live import describe, investigate_incident, propose
 from rootline.llm import Ledger
 from rootline.v1 import events_pb2, live_pb2, live_pb2_grpc
 
@@ -74,7 +78,31 @@ def save(row: dict, out: Path) -> None:
     (out / f"{row['fault']}.json").write_text(json.dumps(row, indent=1) + "\n")
 
 
-async def one(fault: dict, watch: Watch, out: Path, ledger: Ledger, kubeconfig: Path) -> dict:
+def carry_out(name: str, kubeconfig: Path) -> dict:
+    """Approves a fix the way a person would, waits for the outcome, and reads it from the cluster."""
+    command = ["go", "run", "./cmd/approve", "-kubeconfig", str(kubeconfig), name]
+    done = subprocess.run(command, input="approve\n", capture_output=True, text=True, timeout=1200)
+    print("   " + done.stdout.strip().replace("\n", "\n   "), flush=True)
+    if done.returncode:
+        raise RuntimeError(f"approve: {done.stderr.strip()}")
+    return json.loads(kubectl(f"-n rootline get fix {name} -o json", kubeconfig))["status"]
+
+
+def decoy_object(fault: dict) -> str:
+    return f"{NAMESPACE}/Deployment/{re.search(r'deployment/(\S+)', fault['decoy'][0])[1]}"
+
+
+async def fix_wrong_thing(watch: Watch, incident: str, fault: dict) -> dict:
+    """Skips the investigation and blames the harmless change, as a wrong diagnosis would."""
+    await asyncio.sleep(60)  # as long as an investigation waits, so that the alerts have arrived
+    cause = decoy_object(fault)
+    why = "Test: this blames the wrong object on purpose."
+    return {"fix": await propose(watch.stub, watch.incidents[incident], cause, why)}
+
+
+async def one(
+    fault: dict, watch: Watch, out: Path, ledger: Ledger, kubeconfig: Path, fix: str = ""
+) -> dict:
     print(f"\n== {time.strftime('%H:%M:%S')} {fault['name']}: {fault['what']}", flush=True)
     injected = time.time()
     try:
@@ -92,6 +120,11 @@ async def one(fault: dict, watch: Watch, out: Path, ledger: Ledger, kubeconfig: 
             return row
         row |= {"detected": True, "detected_after": round(time.time() - injected)}
         print(f"   incident opened after {row['detected_after']} s", flush=True)
+        if fix == "wrong":
+            row |= await fix_wrong_thing(watch, incident.id, fault)
+            row["outcome"] = await asyncio.to_thread(carry_out, row["fix"]["name"], kubeconfig)
+            save(row, out)
+            return row
         row |= await investigate_incident(
             watch.stub, lambda: watch.incidents[incident.id], ledger, settle_from=injected
         )
@@ -99,7 +132,12 @@ async def one(fault: dict, watch: Watch, out: Path, ledger: Ledger, kubeconfig: 
         named = [c["entity"] for c in report["causes"]] if report["sure"] else []
         result = score(Answer.from_yaml(yaml.safe_dump(fault["answer"])), named)
         row |= {"right": result.top1, "precision": result.precision_at_full_recall}
-        print(f"   {'RIGHT' if result.top1 else 'WRONG'}  {describe(report)}", flush=True)
+        print(
+            f"   {'RIGHT' if result.top1 else 'WRONG'}  {describe(report, row.get('fix'))}",
+            flush=True,
+        )
+        if fix and "name" in (row.get("fix") or {}):
+            row["outcome"] = await asyncio.to_thread(carry_out, row["fix"]["name"], kubeconfig)
         save(row, out)
         return row
     finally:
@@ -124,7 +162,12 @@ async def main_async(args: argparse.Namespace) -> None:
                 ) if watch.incidents else None
                 rows.append(
                     await one(
-                        fault, watch, args.out, Ledger(args.data / "ledger.jsonl"), args.kubeconfig
+                        fault,
+                        watch,
+                        args.out,
+                        Ledger(args.data / "ledger.jsonl"),
+                        args.kubeconfig,
+                        args.fix,
                     )
                 )
         finally:
@@ -136,7 +179,7 @@ async def main_async(args: argparse.Namespace) -> None:
         causes = r.get("report", {}).get("causes") or [{"entity": "–"}]
         print(
             f"| {r['fault']} | {r.get('detected_after', '–')} s | {causes[0]['entity']} "
-            f"| {'yes' if r['right'] else 'no'} | {r.get('seconds', '–')} s | ${r.get('usd', 0):.4f} |"
+            f"| {'yes' if r.get('right') else 'no'} | {r.get('seconds', '–')} s | ${r.get('usd', 0):.4f} |"
         )
 
 
@@ -147,6 +190,8 @@ def main() -> None:
     parser.add_argument("--only", nargs="*")
     parser.add_argument("--out", type=Path, default=Path("results/live"))
     parser.add_argument("--data", type=Path, default=Path("data"))
+    parser.add_argument("--fix", action="store_const", const="right", default="")
+    parser.add_argument("--fix-the-wrong-thing", action="store_const", const="wrong", dest="fix")
     parser.add_argument("--kubeconfig", type=Path, default=Path("data/kubeconfig"))
     asyncio.run(main_async(parser.parse_args()))
 
