@@ -92,10 +92,8 @@ agent). The full system ships either way, and the README says which parts earned
 | 4 | Investigator: hypotheses, verifier, "not sure", report checks, injection defence | **Done**, tuned on 12 incidents |
 | 5 | Intake, correlator, exact replay, service map in Neo4j | **Done.** Still to do: incident memory, and giving agents the map from Neo4j |
 | 6 | Operator, approval, rollback check, console, KEDA, tracing | Not started |
-| 7 | GPU work: open models, ablations, trained small model | Not started; no units used |
+| 7 | GPU work: open models, ablations, trained small model | Not started |
 | 8 | Full evaluation: held-back ITBench-AA, OpenRCA, own fault suite (10+ types x 8 runs), alert floods | Not started. Injection attacks: first set done |
-
-The voice project is separate and can start any time after milestone 4.
 
 **Memory, measured 22 Dec 2026** with every platform part running and rootline alone in Docker:
 
@@ -109,62 +107,14 @@ The voice project is separate and can start any time after milestone 4.
 | **Total** | **2,546 MiB** |
 
 Docker's 7.7 GB still had 3.6 GB available for rootline's own services. This is an idle reading a few
-minutes after start; the numbers will grow with load. It only fits with the other projects' containers
-stopped (names in `data/stopped-containers.txt`).
-
-## GPU plan: cap 55 units
-
-Balance is shared with Thread A. Rates are Hari's March 2026 figures; check the real ones in Colab.
-
-| Job | Why it needs a GPU | GPU | Hours | Units |
-|---|---|---|---|---|
-| G0 Setup and tiny-sample tests | Prove the notebook, checkpoints and resume | T4 (free tier first) | 1 | 1.2 |
-| G1 Open-model comparison | Choose between Gemma 4 31B, Qwen3.6-35B-A3B and gpt-oss-20b on 12 development incidents | A100 40 GB | 1.5 | 8.1 |
-| G2 Ablations on the winner | 4 configurations x 28 incidents x 2 runs = 224 runs, which $5 of API can't also cover | A100 40 GB | 3 | 16.2 |
-| G3 Teacher runs on RCAEval | Correct investigations become training data | A100 40 GB | 1.5 | 8.1 |
-| G4 Train a small investigator (about 4B, LoRA) | Can a small model learn the skill and transfer to unseen systems? | L4 | 4 | 6.8 |
-| G5 Test the small model | Before and after training, on the ITBench test set | L4 | 2 | 3.4 |
-| G6 Hinglish speech comparison (voice project) | Pick speech-to-text on measured error | T4 | 1.5 | 1.8 |
-| **Planned** | | | **14.5** | **45.6** |
-| **Reserve** | One failed or slow run | | | **9.4** |
-
-- **G2's three hours is a guess** until G1 measures speed. If it is too slow, drop configurations, not
-  incidents.
-- **No A100?** The two larger models are about 23 GB and don't fit an L4. gpt-oss-20b (13.8 GB) does,
-  so it is the fallback.
-- **Order of cuts if units run short:** G6, then G3 to G5 together. G1 and G2 stay.
-- **Why an open teacher:** its licence is Apache 2.0, which avoids training on OpenAI outputs.
-- **Every job:** tiny sample first, balance noted before and after, a checkpoint after every incident,
-  resumable, runtime deleted at the end. Units go in `results/gpu-ledger.md`.
-
-## API plan: cap $5, GPT-6 Luna
-
-Price: $0.10 in, $0.01 cached, $0.50 out per million tokens (from Switchboard's config).
-
-| Use | Runs | At $0.013 a run |
-|---|---|---|
-| Development, about 6 rounds x 12 incidents | 72 | $0.94 |
-| ITBench-AA test: single-agent baseline, 28 x 3 | 84 | $1.09 |
-| ITBench-AA test: full rootline, 28 x 3 | 84 | $1.09 |
-| **Planned from the first $5** | **240** | **$3.12** |
-| Reserve (own fault suite, 80 runs = $1.04, and matching) | | $1.88 |
-| **OpenRCA, all 335 cases x 1: needs about $5 more** | 335 | $4.36 |
-
-$0.013 is an estimate: about 200k input tokens, mostly cached, and 10k output. The first 12 runs
-measure it. The code stops at a hard spending limit.
+minutes after start; the numbers will grow with load.
 
 ## Risks
 
 - **Benchmark shortcuts.** Many causes are injected-fault objects. Trivial baselines and our own fault
   suite, with chaos objects hidden from the agent, cover this.
 - **Memory under load is unknown.** If alert floods don't fit, the heavy parts run in GitHub Actions or
-  on a rented machine for a day, with Hari's approval of the cost.
+  on a rented machine for a day.
 - **Transfer may fail.** RCAEval names a service; ITBench names a Kubernetes object. A negative result
   still gets published.
 - **Public answers.** Models may have seen these incidents in training. We can't rule it out.
-
-## Needs Hari
-
-- Start GPU sessions in Colab when asked.
-- Approval before creating the GitHub repo (private by default).
-- About $5 more API credit before the full OpenRCA run (milestone 8), once the real cost is known.

@@ -206,6 +206,6 @@ uv run python -m rootline.demo                         # in another terminal: br
 
 ## More
 
-[Plan, budgets and risks](PLAN.md) · [Targets, set before any results](GOALS.md) · [Every run behind the tables](results)
+[Plan and risks](PLAN.md) · [Targets, set before any results](GOALS.md) · [Every run behind the tables](results)
 
-<sub>Incident recordings: ITBench-AA by Artificial Analysis and IBM, CC BY 4.0.</sub>
+<sub>[Apache 2.0](LICENSE). Incident recordings: ITBench-AA by Artificial Analysis and IBM, CC BY 4.0.</sub>
