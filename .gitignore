@@ -7,3 +7,7 @@ __pycache__/
 .DS_Store
 /bin/
 /results/try*/
+
+# Working notes that stay on this machine
+NOTES-SHARED.md
+*.local.md
