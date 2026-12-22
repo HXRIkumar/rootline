@@ -1,0 +1,58 @@
+{
+ "fault": "memory-limit",
+ "what": "The recommendation service gets less memory than it needs and is killed again and again.",
+ "detected": true,
+ "detected_after": 9,
+ "incident": "inc-b99122a4668df52d",
+ "investigated_at": "2026-12-22T14:30:17+00:00",
+ "signals": 19,
+ "freeze_seconds": 0.8,
+ "seconds": 7.5,
+ "waited": 0.0,
+ "usd": 0.001143,
+ "report": {
+  "incident": "inc-b99122a4668df52d",
+  "sure": true,
+  "causes": [
+   {
+    "entity": "shop/Deployment/recommendationservice",
+    "fault_type": "resource limit",
+    "explanation": "At 14:28:40 the deployment rollout reduced the container memory limit from 450Mi to 30Mi. The new pod was OOMKilled and entered CrashLoopBackOff, causing its readiness and liveness failures.",
+    "started": "14:28:40",
+    "evidence": [
+     "E235727",
+     "E012359",
+     "E642288"
+    ],
+    "confidence": 0.99
+   }
+  ],
+  "not_causes": "The recommendationservice pod is the failing workload, but its OOMKilled state is a consequence of the deployment\u2019s sharply reduced memory limit.",
+  "proposed_fix": "Restore the recommendationservice container memory limit to 450Mi (and its request to 220Mi if reverting the full change); have a person approve the change.",
+  "escalated": false,
+  "invented_evidence": [],
+  "unproven": []
+ },
+ "facts": {
+  "E012359": "shop/Pod/recommendationservice-5b4fd766b8-gp8g7 created 12-22 14:28:40 phase=Running [server ready=false restarts=3 state=CrashLoopBackOff back-off 40s restarting failed container=server pod=recommendationservice-5b4fd766b8-gp8g7_shop(f0d1646d-3d83-4fbc-9ba3-491feed30264) lastState=OOMKilled ]",
+  "E235727": "14:28:40 rolled out shop/Deployment/recommendationservice at 12-22 14:28:40: spec.containers[server].resources.limits.memory: 450Mi => 30Mi",
+  "E642288": "Warning Unhealthy shop/Pod/recommendationservice-5b4fd766b8-gp8g7 x3 14:29:43-14:29:43: Liveness probe failed: timeout: failed to connect service \"10.42.0.185:8080\" within 8s: context deadline exceeded"
+ },
+ "fix": {
+  "name": "inc-b99122a4668df52d",
+  "changes": [
+   "/spec/template/spec/containers/server/resources.limits.memory: 30Mi => 450Mi",
+   "/spec/template/spec/containers/server/resources.requests.memory: 20Mi => 220Mi"
+  ]
+ },
+ "right": true,
+ "precision": 1.0,
+ "outcome": {
+  "appliedAt": "2026-12-22T14:30:18Z",
+  "approvedBy": "system:admin",
+  "finishedAt": "2026-12-22T14:37:49Z",
+  "message": "no alerts for 2m0s, and everything is running",
+  "phase": "Fixed",
+  "quietSince": "2026-12-22T14:35:49Z"
+ }
+}

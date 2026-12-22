@@ -59,7 +59,7 @@ class Stub:
         await asyncio.sleep(60)
 
 
-def play(monkeypatch, tmp_path, stub, answer=None, detect=5):
+def play(monkeypatch, tmp_path, stub, answer=None, detect=5, fix=""):
     """Runs one fault against a pretend cluster, and returns the result and the kubectl calls."""
     calls = []
 
@@ -83,7 +83,7 @@ def play(monkeypatch, tmp_path, stub, answer=None, detect=5):
         real_sleep = asyncio.sleep
         monkeypatch.setattr(demo.asyncio, "sleep", lambda s: real_sleep(min(s, 0.01)))
         try:
-            return await demo.one(FAULT, watch, tmp_path, None, None)
+            return await demo.one(FAULT, watch, tmp_path, None, None, fix)
         finally:
             background.cancel()
 
@@ -147,3 +147,48 @@ def test_every_live_fault_is_complete_and_undone():
 def test_evidence_gets_time_to_arrive():
     assert live.due(since=100, now=130) == live.SETTLE - 30
     assert live.due(since=100, now=9999) == 0
+
+
+class Proposer(Stub):
+    """Also answers when asked for a fix."""
+
+    def __init__(self, *updates, reply=None):
+        super().__init__(*updates)
+        self.reply, self.asked = reply, None
+
+    async def ProposeFix(self, request, timeout):
+        self.asked = request
+        return self.reply
+
+
+def test_a_fix_is_approved_only_when_asked(monkeypatch, tmp_path):
+    fixed = row() | {"fix": {"name": "inc-1", "changes": ["limit: 1 => 2"]}}
+    for fix, want in (("", []), ("right", ["inc-1"])):
+        approved = []
+        monkeypatch.setattr(
+            demo, "carry_out", lambda n, _, a=approved: a.append(n) or {"phase": "Fixed"}
+        )
+        stub = Stub(incident(at=time.time() + 1))
+        go, _ = play(monkeypatch, tmp_path, stub, fixed, fix=fix)
+        got = asyncio.run(go())
+        assert approved == want and ("outcome" in got) == bool(want)
+
+
+def test_the_wrong_thing_is_the_decoy(monkeypatch, tmp_path):
+    reply = live_pb2.ProposeFixResponse(name="inc-1", changes=["LOG_LEVEL: info => (none)"])
+    stub = Proposer(incident(at=time.time() + 1), reply=reply)
+    monkeypatch.setattr(demo, "carry_out", lambda *_: {"phase": "RolledBack"})
+    go, calls = play(monkeypatch, tmp_path, stub, fix="wrong")
+    got = asyncio.run(go())
+    assert stub.asked.cause == "shop/Deployment/ads" and got["outcome"]["phase"] == "RolledBack"
+    assert calls[-2:] == FAULT["restore"]
+
+
+def test_no_fix_is_explained():
+    reply = live_pb2.ProposeFixResponse(no_fix="nobody changed it")
+    got = asyncio.run(live.propose(Proposer(reply=reply), incident(), "shop/Pod/x", ""))
+    assert got == {"none": "nobody changed it"}
+    report = row()["report"]
+    assert "No automatic fix: nobody changed it" in live.describe(report, got)
+    offered = live.describe(report, {"name": "inc-1", "changes": ["a: 1 => 2"]})
+    assert "cmd/approve inc-1" in offered and "a: 1 => 2" in offered

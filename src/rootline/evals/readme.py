@@ -8,12 +8,22 @@ import argparse
 import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 NAMES = {
     "rootline": "**Rootline** (one agent first, the team if it isn't confident)",
     "team only": "The team every time",
     "single agent": "One agent with the same tools",
+}
+
+
+OUTCOMES = {
+    "Fixed": "Fixed",
+    "RolledBack": "Didn't help, so it was taken back",
+    "Unverified": "Applied, but couldn't be checked",
+    "Refused": "Refused",
+    "Failed": "**Failed**",
 }
 
 
@@ -82,12 +92,44 @@ def live(folder: Path) -> str:
     return "\n".join(lines)
 
 
+def fixes(folder: Path) -> str:
+    """What happened after each proposed fix was approved."""
+    rows = [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))]
+    lines = [
+        "| Fault | What the fix undid | Trouble stopped after | Outcome |",
+        "|---|---|---|---|",
+    ]
+    for r in rows:
+        fix, end = r.get("fix") or {}, r.get("outcome") or {}
+        changes = "<br>".join(shorten(c) for c in fix.get("changes", [])) or fix.get("none", "–")
+        quiet = "–"
+        if end.get("phase") == "Fixed":
+            quiet = f"{seconds(end['quietSince']) - seconds(end['appliedAt']):.0f} s"
+        lines.append(
+            f"| {r['what']} | {changes} | {quiet} | {OUTCOMES.get(end.get('phase'), 'No fix')} |"
+        )
+    return "\n".join(lines)
+
+
+def shorten(change: str) -> str:
+    """The end of the path is enough to recognise a setting; the approval shows all of it."""
+    if change.startswith("delete the whole object"):
+        return "Deleted the new object"
+    path, _, values = change.partition(": ")
+    return f"`{path.rsplit('/', 1)[-1]}`: {values}"
+
+
+def seconds(stamp: str) -> float:
+    return datetime.fromisoformat(stamp).timestamp()
+
+
 def fill(text: str, results: Path) -> str:
     """Replaces everything between each pair of markers."""
     sections = {
         "benchmark": lambda: benchmark(results / "final"),
         "by-incident": lambda: by_incident(results / "final"),
         "live": lambda: live(results / "live"),
+        "fixes": lambda: fixes(results / "fixes"),
     }
     for name, make in sections.items():
         pattern = re.compile(rf"(<!-- {name}:start -->\n).*?(<!-- {name}:end -->)", re.S)

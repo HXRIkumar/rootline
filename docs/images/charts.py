@@ -192,7 +192,7 @@ def attacks(t: dict) -> Svg:
 
 def architecture(t: dict) -> Svg:
     title = "How an alert flood becomes one explained cause"
-    s = Svg(880, 430, title, t)
+    s = Svg(880, 556, title, t)
 
     def card(x, y, w, h, name, lines, tag="") -> None:
         s.box(x, y, w, h)
@@ -215,7 +215,7 @@ def architecture(t: dict) -> Svg:
         if label:
             s.text((x1 + x2) / 2 + dx, (y1 + y2) / 2 + dy, label, 11, "soft", anchor="middle")
 
-    s.head(title, "Everything inside the cluster is read-only.")
+    s.head(title, "Only the operator can change anything, and only after a person says yes.")
     card(
         24,
         84,
@@ -283,10 +283,33 @@ def architecture(t: dict) -> Svg:
     s.line(214, 172, 244, 172, "main", 2)
     s.line(244, 172, 244, 321, "main", 2)
     arrow(244, 321, 272, 321)
+    card(
+        534,
+        428,
+        322,
+        66,
+        "A person",
+        ["Reads the exact change, then approves or rejects"],
+    )
+    card(
+        274,
+        428,
+        200,
+        66,
+        "Operator",
+        ["Applies it, or takes it back"],
+        "Go",
+    )
+    arrow(695, 380, 695, 426, "proposed fix", dx=44, dy=4)
+    arrow(532, 461, 476, 461, "yes")
+    s.line(274, 461, 10, 461, "main", 2)
+    s.line(10, 461, 10, 134, "main", 2)
+    arrow(10, 134, 23, 134)
+    s.text(119, 453, "the approved change", 11, "soft", anchor="middle")
     s.text(
         24,
-        412,
-        'The answer: one cause, the evidence for it, and a proposed fix that a person has to approve. Or "not sure".',
+        534,
+        'The answer: one cause, with the evidence for it, and a way to undo it. Or "not sure".',
         13,
     )
     return s

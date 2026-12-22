@@ -35,7 +35,13 @@ jobs:
         with: {go-version-file: go.mod}
       - run: test -z "$(gofmt -l cmd internal)"
       - run: go vet ./...
+      - name: Download a Kubernetes API server, to test the operator's permissions
+        run: echo "KUBEBUILDER_ASSETS=$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@release-0.25 use 1.35 -p path)" >> "$GITHUB_ENV"
       - run: go test -race ./...
+      - name: Generated kinds match their definition
+        run: |
+          go run sigs.k8s.io/controller-tools/cmd/controller-gen@v0.23.0 object crd paths=./api/... output:crd:dir=deploy/crds
+          git diff --exit-code -- api deploy/crds
   contract:
     runs-on: ubuntu-latest
     steps:

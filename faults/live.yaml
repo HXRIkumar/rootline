@@ -27,7 +27,7 @@
     - rollout restart deployment/frontend deployment/recommendationservice
   decoy: [set env deployment/shippingservice LOG_LEVEL=info]
   restore:
-    - delete networkpolicy catalogue-hardening
+    - delete networkpolicy catalogue-hardening --ignore-not-found
     - set env deployment/shippingservice LOG_LEVEL-
   answer:
     groups: [{id: cause, kind: NetworkPolicy, namespace: shop, name: catalogue-hardening, root_cause: true}]

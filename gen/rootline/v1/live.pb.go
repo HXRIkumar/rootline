@@ -189,6 +189,126 @@ func (x *FreezeResponse) GetIncident() string {
 	return ""
 }
 
+type ProposeFixRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Incident      *Incident              `protobuf:"bytes,1,opt,name=incident,proto3" json:"incident,omitempty"`
+	Cause         string                 `protobuf:"bytes,2,opt,name=cause,proto3" json:"cause,omitempty"` // "namespace/Kind/name"
+	Why           string                 `protobuf:"bytes,3,opt,name=why,proto3" json:"why,omitempty"`     // shown to the person who decides
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProposeFixRequest) Reset() {
+	*x = ProposeFixRequest{}
+	mi := &file_rootline_v1_live_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProposeFixRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProposeFixRequest) ProtoMessage() {}
+
+func (x *ProposeFixRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rootline_v1_live_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProposeFixRequest.ProtoReflect.Descriptor instead.
+func (*ProposeFixRequest) Descriptor() ([]byte, []int) {
+	return file_rootline_v1_live_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ProposeFixRequest) GetIncident() *Incident {
+	if x != nil {
+		return x.Incident
+	}
+	return nil
+}
+
+func (x *ProposeFixRequest) GetCause() string {
+	if x != nil {
+		return x.Cause
+	}
+	return ""
+}
+
+func (x *ProposeFixRequest) GetWhy() string {
+	if x != nil {
+		return x.Why
+	}
+	return ""
+}
+
+type ProposeFixResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`                // of the Fix object, or empty if there is nothing rootline can undo
+	Changes       []string               `protobuf:"bytes,2,rep,name=changes,proto3" json:"changes,omitempty"`          // every setting it would change
+	NoFix         string                 `protobuf:"bytes,3,opt,name=no_fix,json=noFix,proto3" json:"no_fix,omitempty"` // why there is no fix to propose
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProposeFixResponse) Reset() {
+	*x = ProposeFixResponse{}
+	mi := &file_rootline_v1_live_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProposeFixResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProposeFixResponse) ProtoMessage() {}
+
+func (x *ProposeFixResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rootline_v1_live_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProposeFixResponse.ProtoReflect.Descriptor instead.
+func (*ProposeFixResponse) Descriptor() ([]byte, []int) {
+	return file_rootline_v1_live_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ProposeFixResponse) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ProposeFixResponse) GetChanges() []string {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+func (x *ProposeFixResponse) GetNoFix() string {
+	if x != nil {
+		return x.NoFix
+	}
+	return ""
+}
+
 var File_rootline_v1_live_proto protoreflect.FileDescriptor
 
 const file_rootline_v1_live_proto_rawDesc = "" +
@@ -200,10 +320,20 @@ const file_rootline_v1_live_proto_rawDesc = "" +
 	"\rFreezeRequest\x121\n" +
 	"\bincident\x18\x01 \x01(\v2\x15.rootline.v1.IncidentR\bincident\",\n" +
 	"\x0eFreezeResponse\x12\x1a\n" +
-	"\bincident\x18\x01 \x01(\tR\bincident2\xad\x01\n" +
+	"\bincident\x18\x01 \x01(\tR\bincident\"n\n" +
+	"\x11ProposeFixRequest\x121\n" +
+	"\bincident\x18\x01 \x01(\v2\x15.rootline.v1.IncidentR\bincident\x12\x14\n" +
+	"\x05cause\x18\x02 \x01(\tR\x05cause\x12\x10\n" +
+	"\x03why\x18\x03 \x01(\tR\x03why\"Y\n" +
+	"\x12ProposeFixResponse\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\achanges\x18\x02 \x03(\tR\achanges\x12\x15\n" +
+	"\x06no_fix\x18\x03 \x01(\tR\x05noFix2\xfc\x01\n" +
 	"\vLiveService\x12[\n" +
 	"\x0eWatchIncidents\x12\".rootline.v1.WatchIncidentsRequest\x1a#.rootline.v1.WatchIncidentsResponse0\x01\x12A\n" +
-	"\x06Freeze\x12\x1a.rootline.v1.FreezeRequest\x1a\x1b.rootline.v1.FreezeResponseB:Z8github.com/HXRIkumar/rootline/gen/rootline/v1;rootlinev1b\x06proto3"
+	"\x06Freeze\x12\x1a.rootline.v1.FreezeRequest\x1a\x1b.rootline.v1.FreezeResponse\x12M\n" +
+	"\n" +
+	"ProposeFix\x12\x1e.rootline.v1.ProposeFixRequest\x1a\x1f.rootline.v1.ProposeFixResponseB:Z8github.com/HXRIkumar/rootline/gen/rootline/v1;rootlinev1b\x06proto3"
 
 var (
 	file_rootline_v1_live_proto_rawDescOnce sync.Once
@@ -217,26 +347,31 @@ func file_rootline_v1_live_proto_rawDescGZIP() []byte {
 	return file_rootline_v1_live_proto_rawDescData
 }
 
-var file_rootline_v1_live_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_rootline_v1_live_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_rootline_v1_live_proto_goTypes = []any{
 	(*WatchIncidentsRequest)(nil),  // 0: rootline.v1.WatchIncidentsRequest
 	(*WatchIncidentsResponse)(nil), // 1: rootline.v1.WatchIncidentsResponse
 	(*FreezeRequest)(nil),          // 2: rootline.v1.FreezeRequest
 	(*FreezeResponse)(nil),         // 3: rootline.v1.FreezeResponse
-	(*Incident)(nil),               // 4: rootline.v1.Incident
+	(*ProposeFixRequest)(nil),      // 4: rootline.v1.ProposeFixRequest
+	(*ProposeFixResponse)(nil),     // 5: rootline.v1.ProposeFixResponse
+	(*Incident)(nil),               // 6: rootline.v1.Incident
 }
 var file_rootline_v1_live_proto_depIdxs = []int32{
-	4, // 0: rootline.v1.WatchIncidentsResponse.incident:type_name -> rootline.v1.Incident
-	4, // 1: rootline.v1.FreezeRequest.incident:type_name -> rootline.v1.Incident
-	0, // 2: rootline.v1.LiveService.WatchIncidents:input_type -> rootline.v1.WatchIncidentsRequest
-	2, // 3: rootline.v1.LiveService.Freeze:input_type -> rootline.v1.FreezeRequest
-	1, // 4: rootline.v1.LiveService.WatchIncidents:output_type -> rootline.v1.WatchIncidentsResponse
-	3, // 5: rootline.v1.LiveService.Freeze:output_type -> rootline.v1.FreezeResponse
-	4, // [4:6] is the sub-list for method output_type
-	2, // [2:4] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	6, // 0: rootline.v1.WatchIncidentsResponse.incident:type_name -> rootline.v1.Incident
+	6, // 1: rootline.v1.FreezeRequest.incident:type_name -> rootline.v1.Incident
+	6, // 2: rootline.v1.ProposeFixRequest.incident:type_name -> rootline.v1.Incident
+	0, // 3: rootline.v1.LiveService.WatchIncidents:input_type -> rootline.v1.WatchIncidentsRequest
+	2, // 4: rootline.v1.LiveService.Freeze:input_type -> rootline.v1.FreezeRequest
+	4, // 5: rootline.v1.LiveService.ProposeFix:input_type -> rootline.v1.ProposeFixRequest
+	1, // 6: rootline.v1.LiveService.WatchIncidents:output_type -> rootline.v1.WatchIncidentsResponse
+	3, // 7: rootline.v1.LiveService.Freeze:output_type -> rootline.v1.FreezeResponse
+	5, // 8: rootline.v1.LiveService.ProposeFix:output_type -> rootline.v1.ProposeFixResponse
+	6, // [6:9] is the sub-list for method output_type
+	3, // [3:6] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_rootline_v1_live_proto_init() }
@@ -251,7 +386,7 @@ func file_rootline_v1_live_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rootline_v1_live_proto_rawDesc), len(file_rootline_v1_live_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

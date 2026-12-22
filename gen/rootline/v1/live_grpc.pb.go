@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	LiveService_WatchIncidents_FullMethodName = "/rootline.v1.LiveService/WatchIncidents"
 	LiveService_Freeze_FullMethodName         = "/rootline.v1.LiveService/Freeze"
+	LiveService_ProposeFix_FullMethodName     = "/rootline.v1.LiveService/ProposeFix"
 )
 
 // LiveServiceClient is the client API for LiveService service.
@@ -33,6 +34,8 @@ type LiveServiceClient interface {
 	WatchIncidents(ctx context.Context, in *WatchIncidentsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchIncidentsResponse], error)
 	// Copies the evidence about an incident, so the evidence tools can read it under its ID.
 	Freeze(ctx context.Context, in *FreezeRequest, opts ...grpc.CallOption) (*FreezeResponse, error)
+	// Proposes to undo what changed in the object at fault. Nothing happens until a person approves.
+	ProposeFix(ctx context.Context, in *ProposeFixRequest, opts ...grpc.CallOption) (*ProposeFixResponse, error)
 }
 
 type liveServiceClient struct {
@@ -72,6 +75,16 @@ func (c *liveServiceClient) Freeze(ctx context.Context, in *FreezeRequest, opts 
 	return out, nil
 }
 
+func (c *liveServiceClient) ProposeFix(ctx context.Context, in *ProposeFixRequest, opts ...grpc.CallOption) (*ProposeFixResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ProposeFixResponse)
+	err := c.cc.Invoke(ctx, LiveService_ProposeFix_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LiveServiceServer is the server API for LiveService service.
 // All implementations must embed UnimplementedLiveServiceServer
 // for forward compatibility.
@@ -82,6 +95,8 @@ type LiveServiceServer interface {
 	WatchIncidents(*WatchIncidentsRequest, grpc.ServerStreamingServer[WatchIncidentsResponse]) error
 	// Copies the evidence about an incident, so the evidence tools can read it under its ID.
 	Freeze(context.Context, *FreezeRequest) (*FreezeResponse, error)
+	// Proposes to undo what changed in the object at fault. Nothing happens until a person approves.
+	ProposeFix(context.Context, *ProposeFixRequest) (*ProposeFixResponse, error)
 	mustEmbedUnimplementedLiveServiceServer()
 }
 
@@ -97,6 +112,9 @@ func (UnimplementedLiveServiceServer) WatchIncidents(*WatchIncidentsRequest, grp
 }
 func (UnimplementedLiveServiceServer) Freeze(context.Context, *FreezeRequest) (*FreezeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Freeze not implemented")
+}
+func (UnimplementedLiveServiceServer) ProposeFix(context.Context, *ProposeFixRequest) (*ProposeFixResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ProposeFix not implemented")
 }
 func (UnimplementedLiveServiceServer) mustEmbedUnimplementedLiveServiceServer() {}
 func (UnimplementedLiveServiceServer) testEmbeddedByValue()                     {}
@@ -148,6 +166,24 @@ func _LiveService_Freeze_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LiveService_ProposeFix_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ProposeFixRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LiveServiceServer).ProposeFix(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LiveService_ProposeFix_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LiveServiceServer).ProposeFix(ctx, req.(*ProposeFixRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LiveService_ServiceDesc is the grpc.ServiceDesc for LiveService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -158,6 +194,10 @@ var LiveService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Freeze",
 			Handler:    _LiveService_Freeze_Handler,
+		},
+		{
+			MethodName: "ProposeFix",
+			Handler:    _LiveService_ProposeFix_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

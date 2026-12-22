@@ -1,0 +1,76 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
+  name: approvals.rootline.hxrikumar.github.io
+spec:
+  group: rootline.hxrikumar.github.io
+  names:
+    kind: Approval
+    listKind: ApprovalList
+    plural: approvals
+    singular: approval
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.decision
+      name: Decision
+      type: string
+    - jsonPath: .spec.by
+      name: By
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Approval is a person's decision about the fix with the same name.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: ApprovalSpec records who decided what.
+            properties:
+              by:
+                description: By must be the name of the account that creates this.
+                  The API server checks it.
+                type: string
+              decision:
+                enum:
+                - Approve
+                - Reject
+                type: string
+              fixUID:
+                description: FixUID ties the decision to one exact fix, so a later
+                  fix with the same name needs its own.
+                type: string
+            required:
+            - by
+            - decision
+            - fixUID
+            type: object
+            x-kubernetes-validations:
+            - message: a decision can't be edited
+              rule: self == oldSelf
+        required:
+        - metadata
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources: {}
