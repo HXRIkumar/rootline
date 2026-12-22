@@ -124,8 +124,27 @@ def build(model: Model, tools: Evidence):
     return graph.compile()
 
 
-async def investigate(model: Model, tools: Evidence, incident: str) -> Report:
+async def team(model: Model, tools: Evidence, incident: str) -> Report:
+    """Parallel hypotheses and an independent verifier."""
     return (await build(model, tools).ainvoke({"incident": incident}))["report"]
+
+
+# Below this, a single agent's answer is worth a second look. Fixed before it was measured.
+CONFIDENT = 0.85
+
+
+async def investigate(model: Model, tools: Evidence, incident: str) -> Report:
+    """Rootline: one agent first, and the whole team only when that agent isn't confident.
+
+    Most incidents are clear once the evidence is in order, so most of them cost one agent. The team
+    starts from nothing and never sees the first answer, so it can't be led by it.
+    """
+    first = await single_agent(model, tools, incident)
+    if first.sure and first.causes[0].confidence >= CONFIDENT:
+        return first
+    model.effort = "medium"  # the first agent thought as hard as "low" allows, and it wasn't enough
+    second = await team(model, tools, incident)
+    return second.model_copy(update={"escalated": True})
 
 
 async def single_agent(model: Model, tools: Evidence, incident: str) -> Report:
