@@ -25,6 +25,7 @@ service EvidenceService {
 message Item {
   string id = 1;
   string text = 2;
+  bool claim = 3; // an application wrote the text, so it proves nothing about the cluster by itself
 }
 
 message Result {

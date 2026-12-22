@@ -66,7 +66,7 @@ func (s *Store) Timeline(ctx context.Context, name string) (Result, error) {
 	}
 	failures, err := collect(12, `with `+operations+`
 		select coalesce(surge_at, first_bad), format('failures surge: {} {} [{}], {} errors{}', coalesce(service, '-'),
-		       coalesce(span_name, '-'), coalesce(kind, '-'), bad, case when sample = '' then '' else ': ' || left(sample, 160) end)
+		       coalesce(span_name, '-'), coalesce(kind, '-'), bad, case when sample = '' then '' else ', the application says: ' || left(sample, 160) end)
 		from ops where trend = 'new' order by bad desc, service, span_name, kind`, "")
 	if err != nil {
 		return Result{}, err
