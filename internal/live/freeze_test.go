@@ -61,7 +61,9 @@ func cluster(t *testing.T) Cluster {
 		return &pb.ObjectVersion{At: timestamppb.New(now.Add(time.Duration(minute-10) * time.Minute)), Kind: "ConfigMap", Namespace: "shop", Name: "limits",
 			Body: `{"kind":"ConfigMap","metadata":{"name":"limits","namespace":"shop"},"data":{"max":"` + value + `"}}`}
 	}
-	if err := bus.Send(t.Context(), client, bus.Objects, (*pb.ObjectVersion).GetName, version(0, "10"), version(4, "0")); err != nil {
+	gone := version(5, "1")
+	gone.Name, gone.Deleted = "removed", true
+	if err := bus.Send(t.Context(), client, bus.Objects, (*pb.ObjectVersion).GetName, version(0, "10"), version(4, "0"), gone); err != nil {
 		t.Fatal(err)
 	}
 
@@ -118,6 +120,7 @@ func TestALiveIncidentReadsLikeASavedOne(t *testing.T) {
 	for want, run := range map[string]func() (evidence.Result, error){
 		"HighErrors severity=critical namespace=shop service=web":    func() (evidence.Result, error) { return store.Alerts(ctx, id) },
 		"Warning BackOff shop/Pod/cart-1":                            func() (evidence.Result, error) { return store.Events(ctx, id, evidence.EventsQuery{}) },
+		"deleted shop/ConfigMap/removed at 01-01 10:05:00":           func() (evidence.Result, error) { return store.Changes(ctx, id, "shop") },
 		"data.max: 10 => 0":                                          func() (evidence.Result, error) { return store.Changes(ctx, id, "shop") },
 		"ready=false restarts=3":                                     func() (evidence.Result, error) { return store.Objects(ctx, id, "Pod", "", "") },
 		"limit is 0":                                                 func() (evidence.Result, error) { return store.Logs(ctx, id, evidence.LogsQuery{ErrorsOnly: true}) },
