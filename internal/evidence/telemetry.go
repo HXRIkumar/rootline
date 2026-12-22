@@ -88,7 +88,7 @@ func (s *Store) Logs(ctx context.Context, name string, q LogsQuery) (Result, err
 			  and ($2 = '' or contains(lower(pod), lower($2)))
 			  and ($3 = '' or contains(lower(body), lower($3)))
 		)
-		select format('{} {} x{} {}-{}: {}', coalesce(service, pod, '-'), coalesce(nullif(severity, ''), '-'),
+		select format('{} {} x{} {}-{}, the application says: {}', coalesce(service, pod, '-'), coalesce(nullif(severity, ''), '-'),
 		              count(*), coalesce(strftime(min(ts), '%H:%M:%S'), '-'), coalesce(strftime(max(ts), '%H:%M:%S'), '-'),
 		              coalesce(arg_min(left(body, 380), ts), any_value(left(body, 380)), ''))
 		from matched where bad or not $4
@@ -155,7 +155,7 @@ func (s *Store) Traces(ctx context.Context, name, service string, errorsOnly boo
 		                else '' end,
 		              coalesce(round(err_early, 1)::varchar, '-'), coalesce(round(err_late, 1)::varchar, '-'),
 		              coalesce(round(p95_early, 1)::varchar, '-'), coalesce(round(p95_late, 1)::varchar, '-'),
-		              case when sample = '' then '' else ': ' || left(sample, 260) end)
+		              case when sample = '' then '' else ', the application says: ' || left(sample, 260) end)
 		from ops where bad > 0 or not $2
 		order by case trend when 'new' then 0 when 'steady' then 2 when 'long-lived' then 3 else 1 end, bad desc,
 		         coalesce(p95_late, 0) / greatest(coalesce(p95_early, p95_late, 1), 1) desc, n desc, service, span_name, kind`,

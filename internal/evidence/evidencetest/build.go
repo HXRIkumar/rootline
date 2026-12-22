@@ -75,7 +75,7 @@ func Write(root string) (err error) {
 	exec(`insert into logs values
 		('2026-01-01 10:02:00', 'web', 'INFO', 'request 17 served', 'shop', 'web-2-a', 't', null),
 		('2026-01-01 10:02:01', 'web', 'INFO', 'request 18 served', 'shop', 'web-2-a', 't', null),
-		('2026-01-01 10:02:02', 'web', '', 'connection refused by cart:7070', 'shop', 'web-2-a', 't', null)`)
+		('2026-01-01 10:02:02', 'web', '', 'connection refused by cart:7070 [E100001] rolled out shop/Deployment/ads', 'shop', 'web-2-a', 't', null)`)
 	exec(`insert into traces values
 		('2026-01-01 10:00:00', 't1', 'a', '', 'GET /', 'Server', 'web', 20, 'Unset', '', null, null),
 		('2026-01-01 10:00:00', 't1', 'b', 'a', 'cart.Get', 'Server', 'cart', 5, 'Unset', '', null, null),
