@@ -72,8 +72,9 @@ func (c Cluster) ProposeFix(ctx context.Context, in *pb.Incident, cause, why str
 	f := &v1alpha1.Fix{
 		TypeMeta:   metav1.TypeMeta{APIVersion: v1alpha1.GroupVersion.String(), Kind: "Fix"},
 		ObjectMeta: metav1.ObjectMeta{Name: in.GetId(), Namespace: "rootline"},
-		Spec:       v1alpha1.FixSpec{Incident: in.GetId(), Target: target, Changes: changes, Why: kube.Clip(why, 1900), Alerts: alertNames(in)},
+		Spec:       v1alpha1.FixSpec{Incident: in.GetId(), Target: target, Changes: changes, Why: kube.Clip(why, 1900), ChangedAt: metav1.NewTime(changed)},
 	}
+	f.Spec.Alerts, f.Spec.Services = alerting(in)
 	body, err := runtime.DefaultUnstructuredConverter.ToUnstructured(f)
 	if err != nil {
 		return nil, err
@@ -115,13 +116,17 @@ func versionBefore(history []*pb.ObjectVersion, t v1alpha1.Target, moment time.T
 	return body, json.Unmarshal([]byte(last.GetBody()), &body)
 }
 
-func alertNames(in *pb.Incident) []string {
-	var out []string
+// alerting lists the alerts of an incident, and the services they are about.
+func alerting(in *pb.Incident) (alerts, services []string) {
 	for _, g := range in.GetGroups() {
-		if s := g.GetFirst(); s.GetKind() == pb.SignalKind_SIGNAL_KIND_ALERT && !slices.Contains(out, s.GetTitle()) {
-			out = append(out, s.GetTitle())
+		if s := g.GetFirst(); s.GetKind() == pb.SignalKind_SIGNAL_KIND_ALERT {
+			alerts = append(alerts, s.GetTitle())
+			if s.GetService() != "" {
+				services = append(services, s.GetService())
+			}
 		}
 	}
-	slices.Sort(out)
-	return out
+	slices.Sort(alerts)
+	slices.Sort(services)
+	return slices.Compact(alerts), slices.Compact(services)
 }

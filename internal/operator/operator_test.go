@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -124,7 +126,29 @@ type world struct {
 	mu    sync.Mutex
 	alert []string
 	err   error
+	// requests that the service answered since the fix, and how many failed; it normally answers 100
+	all, failed float64
 }
+
+func (w *world) Firing(context.Context, string, []string) ([]string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.alert, w.err
+}
+
+func (w *world) Requests(_ context.Context, service string, _ time.Time, period time.Duration) (float64, float64, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	switch {
+	case service == "idle":
+		return 0, 0, w.err
+	case period == normally:
+		return 100 * float64(normally) / float64(settle), 0, w.err
+	}
+	return w.all, w.failed, w.err
+}
+
+const settle = 300 * time.Millisecond
 
 func (w *world) monitoring(err error, firing ...string) {
 	w.mu.Lock()
@@ -134,19 +158,14 @@ func (w *world) monitoring(err error, firing ...string) {
 
 func start(t *testing.T, adjust func(*Reconciler)) *world {
 	t.Helper()
-	w := &world{t: t, admin: as(t, "")}
+	w := &world{t: t, admin: as(t, ""), all: 100}
 	m, err := ctrl.NewManager(accountConfig("operator"), ctrl.Options{Scheme: scheme, Metrics: server.Options{BindAddress: "0"},
 		Cache:      cache.Options{DefaultNamespaces: map[string]cache.Config{"rootline": {}}},
 		Controller: ctrlconfig.Controller{SkipNameValidation: &again}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &Reconciler{Client: m.GetClient(), Now: time.Now, Expire: time.Minute, Settle: 300 * time.Millisecond, Patience: 1500 * time.Millisecond, Every: 50 * time.Millisecond,
-		Firing: func(context.Context, string, []string) ([]string, error) {
-			w.mu.Lock()
-			defer w.mu.Unlock()
-			return w.alert, w.err
-		}}
+	r := &Reconciler{Client: m.GetClient(), Monitoring: w, Now: time.Now, Expire: time.Minute, Settle: settle, Patience: 1500 * time.Millisecond, Every: 50 * time.Millisecond}
 	if adjust != nil {
 		adjust(r)
 	}
@@ -207,8 +226,8 @@ func (w *world) propose(name, kind string, before, now map[string]any) *v1alpha1
 	w.t.Helper()
 	changes, err := fix.Plan(kind, before, now)
 	must(w.t, err)
-	f := &v1alpha1.Fix{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "rootline"}, Spec: v1alpha1.FixSpec{Incident: "inc-1",
-		Target: v1alpha1.Target{Kind: kind, Namespace: "shop", Name: name}, Changes: changes, Alerts: []string{"Errors"}}}
+	f := &v1alpha1.Fix{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "rootline"}, Spec: v1alpha1.FixSpec{Incident: "inc-1", ChangedAt: metav1.Now(),
+		Target: v1alpha1.Target{Kind: kind, Namespace: "shop", Name: name}, Changes: changes, Alerts: []string{"Errors"}, Services: []string{"web"}}}
 	must(w.t, as(w.t, "investigator").Create(w.t.Context(), f))
 	w.wait(name, v1alpha1.Proposed)
 	return f
@@ -282,6 +301,74 @@ func TestAFixThatDoesNotHelpIsTakenBack(t *testing.T) {
 	done := w.wait("useless", v1alpha1.RolledBack)
 	if got := w.address("useless"); got != "payment:2" || !strings.Contains(done.Status.Message, "Errors") {
 		t.Errorf("address %s, message %q", got, done.Status.Message)
+	}
+}
+
+// In the first live run, the alert had already paused by itself when the fix was applied.
+func TestQuietAlertsAreNotEnough(t *testing.T) {
+	for name, c := range map[string]struct {
+		all, failed float64
+		want        v1alpha1.Phase
+	}{
+		"answers":  {80, 1, v1alpha1.Fixed},
+		"failures": {80, 20, v1alpha1.RolledBack},
+		"hanging":  {10, 0, v1alpha1.RolledBack},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := start(t, nil)
+			w.all, w.failed = c.all, c.failed
+			f := w.broken(name)
+			w.decide(f, v1alpha1.Approve)
+			w.wait(name, v1alpha1.Checking)
+			w.running(name)
+			if done := w.wait(name, c.want); !strings.Contains(done.Status.Message, "web answered") {
+				t.Errorf("message %q", done.Status.Message)
+			}
+		})
+	}
+}
+
+func TestTooFewRequestsToJudge(t *testing.T) {
+	w := start(t, nil)
+	o := policy("rarely-used")
+	must(t, w.admin.Create(t.Context(), o))
+	changes, err := fix.Plan("NetworkPolicy", nil, o.Object)
+	must(t, err)
+	f := &v1alpha1.Fix{ObjectMeta: metav1.ObjectMeta{Name: "rarely-used", Namespace: "rootline"}, Spec: v1alpha1.FixSpec{Incident: "inc-1", ChangedAt: metav1.Now(),
+		Target: v1alpha1.Target{Kind: "NetworkPolicy", Namespace: "shop", Name: "rarely-used"}, Changes: changes, Services: []string{"idle"}}}
+	must(t, w.admin.Create(t.Context(), f))
+	w.wait(f.Name, v1alpha1.Proposed)
+	w.decide(f, v1alpha1.Approve)
+	w.wait(f.Name, v1alpha1.Unverified)
+}
+
+func TestPrometheusIsAskedTheRightThings(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		switch q := r.FormValue("query"); {
+		case strings.HasPrefix(q, "ALERTS"):
+			_, _ = fmt.Fprint(rw, `{"data":{"result":[{"metric":{"alertname":"Errors"},"value":[1,"1"]},{"metric":{"alertname":"Unrelated"},"value":[1,"1"]}]}}`)
+		case strings.Contains(q, `service_name="quiet"`):
+			_, _ = fmt.Fprint(rw, `{"data":{"result":[]}}`)
+		case strings.Contains(q, "STATUS_CODE_ERROR") && strings.Contains(q, "[120s]") && r.FormValue("time") == "1000":
+			_, _ = fmt.Fprint(rw, `{"data":{"result":[{"metric":{},"value":[1,"2.5"]}]}}`)
+		default:
+			_, _ = fmt.Fprint(rw, `{"data":{"result":[{"metric":{},"value":[1,"30"]}]}}`)
+		}
+	}))
+	defer s.Close()
+	p := Prometheus(s.URL)
+	if got, err := p.Firing(t.Context(), "shop", []string{"Errors", "Slow"}); err != nil || len(got) != 1 || got[0] != "Errors" {
+		t.Errorf("firing: %v %v", got, err)
+	}
+	if all, failed, err := p.Requests(t.Context(), "web", time.Unix(1000, 0), 2*time.Minute); all != 30 || failed != 2.5 || err != nil {
+		t.Errorf("requests: %v %v %v", all, failed, err)
+	}
+	if all, _, err := p.Requests(t.Context(), "quiet", time.Unix(1000, 0), time.Minute); all != 0 || err != nil {
+		t.Errorf("a service without requests: %v %v", all, err)
+	}
+	s.Close()
+	if _, err := p.Firing(t.Context(), "shop", nil); err == nil {
+		t.Error("no answer must not look like no alerts")
 	}
 }
 
@@ -372,7 +459,7 @@ func TestANewPolicyIsRemovedAndPutBackIfThatDoesNotHelp(t *testing.T) {
 
 func TestAFixOutsideTheListIsRefusedBeforeAnyoneSeesIt(t *testing.T) {
 	w := start(t, nil)
-	f := &v1alpha1.Fix{ObjectMeta: metav1.ObjectMeta{Name: "greedy", Namespace: "rootline"}, Spec: v1alpha1.FixSpec{Incident: "inc-1",
+	f := &v1alpha1.Fix{ObjectMeta: metav1.ObjectMeta{Name: "greedy", Namespace: "rootline"}, Spec: v1alpha1.FixSpec{Incident: "inc-1", ChangedAt: metav1.Now(),
 		Target:  v1alpha1.Target{Kind: "Deployment", Namespace: "shop", Name: "x"},
 		Changes: []v1alpha1.Change{{Path: "/spec/template/spec/serviceAccountName", To: `"admin"`}}}}
 	must(t, as(t, "investigator").Create(t.Context(), f))
@@ -389,7 +476,7 @@ func TestTheAPIServerKeepsEveryAccountInItsPlace(t *testing.T) {
 	must(t, admin.Create(ctx, parse(`{apiVersion: v1, kind: Secret, metadata: {name: key, namespace: shop}, stringData: {a: b}}`)))
 	elsewhere := parse(`{apiVersion: v1, kind: ConfigMap, metadata: {name: settings, namespace: other}, data: {a: b}}`)
 	must(t, admin.Create(ctx, elsewhere))
-	f := &v1alpha1.Fix{ObjectMeta: metav1.ObjectMeta{Name: "guarded", Namespace: "rootline"}, Spec: v1alpha1.FixSpec{Incident: "inc-1",
+	f := &v1alpha1.Fix{ObjectMeta: metav1.ObjectMeta{Name: "guarded", Namespace: "rootline"}, Spec: v1alpha1.FixSpec{Incident: "inc-1", ChangedAt: metav1.Now(),
 		Target: v1alpha1.Target{Kind: "Deployment", Namespace: "shop", Name: "guarded"}, Changes: []v1alpha1.Change{{Path: "/spec/replicas", From: "0", To: "1"}}}}
 	must(t, investigator.Create(ctx, f))
 

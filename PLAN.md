@@ -4,7 +4,7 @@ An AI incident investigator that runs on Kubernetes. It takes in alerts, groups 
 finds the cause (not the symptoms), shows its evidence, and says so when it isn't sure. It can fix the
 problem, but only after a person approves, and the cluster itself enforces that.
 
-Status: 22 Dec 2026, after the first night. Milestones 1 to 4 work, and so does most of 5. The results are in
+Status: 22 Dec 2026, after the first night. Milestones 1 to 4 work, and so does most of 5 and 6. The results are in
 the [README](README.md). *Measured* figures were measured on that Mac; *published* ones come from the linked source;
 the rest are estimates.
 
@@ -23,7 +23,7 @@ than one agent with a shell, and are they worth their cost?
 | Query over its 180,013 spans | 4 ms; peak memory of the conversion script 1.0 GB | measured |
 | "Always answer flagd-config", no investigation | right on 5 of 12 development incidents | measured |
 | RCAEval | 735 labelled failures, 3.4 GB | [README](https://github.com/phamquiluan/RCAEval) |
-| OpenRCA, all 335 cases | 68.65 GB raw; about 8.2 GB as Parquet, estimated from 25 MB samples | measured, estimated |
+| OpenRCA, all 335 cases | 68.65 GB raw became 7.2 GB of Parquet, with 523,947,689 rows | measured |
 | Shop + Prometheus + Chaos Mesh on k3d | shop's 12 pods, Prometheus and Chaos Mesh, about 1.0 GiB of pod memory | measured |
 | 800 ms delay injected into the product catalogue | storefront went to 0.83 s, then recovered | measured, 6 requests each |
 | This Mac | M4, 24 GB memory, 87 GB free disk | measured |
@@ -48,7 +48,7 @@ What follows from this:
                                                            one agent per hypothesis + verifier
  Prometheus, Loki, Jaeger, Kubernetes ◄─ toolserver (Go) ◄──── MCP (agents), gRPC (services)
                                                                        │ report + proposed fix
- Person approves in the console ─► operator (Go) ─► applies the fix ◄──┘
+ Person approves (terminal now, console later) ─► operator (Go) ─► applies the fix ◄──┘
 ```
 
 | Part | Job | Why this technology |
@@ -87,11 +87,11 @@ agent). The full system ships either way, and the README says which parts earned
 | # | Build | State |
 |---|---|---|
 | 1 | Test system: shop, Prometheus, Loki, Jaeger, Chaos Mesh, Kafka, Neo4j | **Done.** Not yet tried from an empty cluster |
-| 2 | Benchmark data to Parquet, answers hidden, scorers, trivial baselines | **ITBench-AA done.** OpenRCA is converting; it has no scorer yet |
+| 2 | Benchmark data to Parquet, answers hidden, scorers, trivial baselines | **ITBench-AA done.** **OpenRCA converted**, all 162 files; it has no scorer yet |
 | 3 | Protobuf contracts, Go tool server over MCP and gRPC, recorded and live | **Done** |
 | 4 | Investigator: hypotheses, verifier, "not sure", report checks, injection defence | **Done**, tuned on 12 incidents |
 | 5 | Intake, correlator, exact replay, service map in Neo4j | **Done.** Still to do: incident memory, and giving agents the map from Neo4j |
-| 6 | Operator, approval, rollback check, console, KEDA, tracing | Not started |
+| 6 | Operator, approval, rollback check, console, KEDA, tracing | **Operator, approval and rollback done**, approving in the terminal. The rest not started |
 | 7 | GPU work: open models, ablations, trained small model | Not started |
 | 8 | Full evaluation: held-back ITBench-AA, OpenRCA, own fault suite (10+ types x 8 runs), alert floods | Not started. Injection attacks: first set done |
 

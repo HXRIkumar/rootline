@@ -41,8 +41,8 @@ func TestTheFixComesFromTheRecordedHistory(t *testing.T) {
 	if err != nil || stored.GetKind() != "Fix" {
 		t.Errorf("the fix was not stored: %v", err)
 	}
-	if len(f.Spec.Alerts) != 1 || f.Spec.Alerts[0] != "HighErrors" {
-		t.Errorf("alerts %v", f.Spec.Alerts)
+	if s := f.Spec; len(s.Alerts) != 1 || s.Alerts[0] != "HighErrors" || len(s.Services) != 1 || s.Services[0] != "web" || !s.ChangedAt.Time.Equal(now.Add(-6*time.Minute)) {
+		t.Errorf("alerts %v, services %v, changed %v", s.Alerts, s.Services, s.ChangedAt)
 	}
 	if _, err := c.ProposeFix(t.Context(), in, "shop/ConfigMap/limits", ""); !errors.Is(err, ErrNoFix) {
 		t.Errorf("a second proposal for one incident: %v", err)

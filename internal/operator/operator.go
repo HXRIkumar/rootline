@@ -24,13 +24,30 @@ import (
 	"github.com/HXRIkumar/rootline/internal/kube"
 )
 
+// Monitoring says whether the trouble has stopped.
+type Monitoring interface {
+	// Firing returns which of these alerts are firing in a namespace.
+	Firing(ctx context.Context, namespace string, alerts []string) ([]string, error)
+	// Requests counts what a service answered in the period that ends at a moment.
+	Requests(ctx context.Context, service string, end time.Time, period time.Duration) (all, failed float64, err error)
+}
+
+// An alert that went quiet proves little: with few requests it can pause while the fault is still there.
+// So the services must also be seen answering again. Hanging requests never finish and never count as
+// failed, which is why the number of answers matters as much as the share that failed.
+const (
+	normally = 5 * time.Minute // the period before the change that shows what is normal
+	enough   = 0.5             // of the normal number of good answers
+	tooMany  = 0.05            // share of failed requests; the same as the shop's alert
+	tooFew   = 5               // requests normally answered while settling, or there is nothing to compare
+)
+
 // Reconciler moves each fix one step at a time. Every step is stored before the next one begins, so a
 // restart at any point carries on where it was.
 type Reconciler struct {
 	client.Client
-	// Firing returns which of these alerts are firing in a namespace.
-	Firing func(ctx context.Context, namespace string, alerts []string) ([]string, error)
-	Now    func() time.Time
+	Monitoring Monitoring
+	Now        func() time.Time
 
 	Expire   time.Duration // how long a proposal can wait for a decision
 	Settle   time.Duration // how long it must stay quiet to count as fixed
@@ -136,7 +153,7 @@ func (r *Reconciler) step(ctx context.Context, f *v1alpha1.Fix) error {
 		case s.QuietSince == nil:
 			s.QuietSince, s.Message = r.now(), "quiet so far"
 		case r.Now().Sub(s.QuietSince.Time) >= r.Settle:
-			return to(v1alpha1.Fixed, "quiet for %s", r.Settle)
+			return r.judge(ctx, f, late, to)
 		}
 		return nil
 
@@ -150,6 +167,45 @@ func (r *Reconciler) step(ctx context.Context, f *v1alpha1.Fix) error {
 		return to(v1alpha1.RolledBack, "%s; everything is as it was before", s.Message)
 	}
 	return fmt.Errorf("unknown phase %q", s.Phase)
+}
+
+// judge decides once the alerts have stayed quiet, by looking at real requests.
+func (r *Reconciler) judge(ctx context.Context, f *v1alpha1.Fix, late bool, to func(v1alpha1.Phase, string, ...any) error) error {
+	var good, bad, unknown []string
+	for _, service := range f.Spec.Services {
+		before, failedBefore, err := r.Monitoring.Requests(ctx, service, f.Spec.ChangedAt.Time, normally)
+		if err != nil {
+			return err
+		}
+		all, failed, err := r.Monitoring.Requests(ctx, service, r.Now(), r.Settle)
+		if err != nil {
+			return err
+		}
+		normal := (before - failedBefore) * float64(r.Settle) / float64(normally)
+		text := fmt.Sprintf("%s answered %.0f requests, %.0f of them failed, and normally answers %.0f", service, all, failed, normal)
+		switch {
+		case normal < tooFew:
+			unknown = append(unknown, service)
+		case failed > all*tooMany || all-failed < normal*enough:
+			bad = append(bad, text)
+		default:
+			good = append(good, text)
+		}
+	}
+	s := &f.Status
+	switch {
+	case len(bad) > 0 && late:
+		return to(v1alpha1.RollingBack, "it didn't help: %s", strings.Join(bad, "; "))
+	case len(bad) > 0:
+		s.Message = "no alerts, but not right yet: " + strings.Join(bad, "; ")
+	case len(unknown) > 0:
+		return to(v1alpha1.Unverified, "no alerts for %s, but too few requests to be sure about %s", r.Settle, strings.Join(unknown, ", "))
+	case len(good) > 0:
+		return to(v1alpha1.Fixed, "no alerts for %s; %s", r.Settle, strings.Join(good, "; "))
+	default:
+		return to(v1alpha1.Fixed, "no alerts for %s, and everything is running", r.Settle)
+	}
+	return nil
 }
 
 // permanent errors stay the same however often they are tried.
@@ -222,7 +278,7 @@ func (r *Reconciler) wrong(ctx context.Context, f *v1alpha1.Fix) (string, error)
 			return t.Kind + "/" + t.Name + " isn't fully running", nil
 		}
 	}
-	firing, err := r.Firing(ctx, t.Namespace, f.Spec.Alerts)
+	firing, err := r.Monitoring.Firing(ctx, t.Namespace, f.Spec.Alerts)
 	if err != nil || len(firing) == 0 {
 		return "", err
 	}

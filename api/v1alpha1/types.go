@@ -81,6 +81,10 @@ type FixSpec struct {
 	Why string `json:"why"`
 	// Alerts that should stop once this has worked.
 	Alerts []string `json:"alerts,omitempty"`
+	// Services that should answer requests again as they did before ChangedAt.
+	Services []string `json:"services,omitempty"`
+	// ChangedAt is when the incident first saw the target change.
+	ChangedAt metav1.Time `json:"changedAt"`
 }
 
 // FixStatus is written by the operator only.

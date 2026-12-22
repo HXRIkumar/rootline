@@ -26,7 +26,7 @@ func main() {
 	flag.DurationVar(&r.Patience, "patience", 10*time.Minute, "how long it gets to become quiet before it is taken back")
 	flag.DurationVar(&r.Every, "every", 5*time.Second, "how often to look")
 	flag.Parse()
-	r.Firing = operator.Prometheus(*prometheus)
+	r.Monitoring = operator.Prometheus(*prometheus)
 	ctrl.SetLogger(logr.FromSlogHandler(slog.Default().Handler()))
 	if err := run(r, *namespace); err != nil {
 		slog.Error("operator stopped", "error", err)
