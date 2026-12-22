@@ -28,7 +28,7 @@ serverFiles:
           - alert: SlowRequests
             expr: |
               histogram_quantile(0.95, sum by (service_name, le) (
-                rate(traces_span_metrics_duration_milliseconds_bucket{span_kind="SPAN_KIND_SERVER"}[1m]))) > 1500
+                rate(traces_span_metrics_duration_milliseconds_bucket{span_kind="SPAN_KIND_SERVER"}[1m]))) > 5000
             for: 30s
             labels: {severity: warning, namespace: shop}
             annotations: {description: "95% of requests in {{ $labels.service_name }} take up to {{ $value | humanize }} ms"}
