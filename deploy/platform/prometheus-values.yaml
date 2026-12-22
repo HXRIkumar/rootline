@@ -22,6 +22,7 @@ serverFiles:
             expr: |
               sum by (service_name) (rate(traces_span_metrics_calls_total{status_code="STATUS_CODE_ERROR"}[1m]))
                 / sum by (service_name) (rate(traces_span_metrics_calls_total[1m])) > 0.05
+              and sum by (service_name) (increase(traces_span_metrics_calls_total{status_code="STATUS_CODE_ERROR"}[1m])) > 3
             for: 30s
             labels: {severity: critical, namespace: shop}
             annotations: {description: "{{ $value | humanizePercentage }} of requests in {{ $labels.service_name }} fail"}
