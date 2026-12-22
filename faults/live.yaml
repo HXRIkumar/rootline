@@ -12,7 +12,8 @@
     groups: [{id: cause, kind: Deployment, namespace: shop, name: checkoutservice, filter: ['checkoutservice-.*'], root_cause: true}]
 
 - name: blocked-catalogue
-  what: A network policy cuts off all traffic to the product catalogue.
+  # A policy only stops new connections, so by itself this breaks nothing until something reconnects.
+  what: A network policy closes off the product catalogue, and a routine restart of the frontend sets it off.
   inject:
     - |
       apply -f - <<
@@ -23,6 +24,7 @@
         podSelector: {matchLabels: {app: productcatalogservice}}
         policyTypes: [Ingress]
         ingress: []
+    - rollout restart deployment/frontend deployment/recommendationservice
   decoy: [set env deployment/shippingservice LOG_LEVEL=info]
   restore:
     - delete networkpolicy catalogue-hardening

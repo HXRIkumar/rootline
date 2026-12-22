@@ -1,0 +1,42 @@
+{
+ "fault": "wrong-payment-address",
+ "what": "Checkout is told to call payment on a port where nothing listens.",
+ "detected": true,
+ "detected_after": 118,
+ "incident": "inc-8ae89dde11ab4a94",
+ "investigated_at": "2026-12-22T00:24:49+00:00",
+ "signals": 3,
+ "freeze_seconds": 2.2,
+ "seconds": 5.6,
+ "waited": 0.0,
+ "usd": 0.000759,
+ "report": {
+  "incident": "inc-8ae89dde11ab4a94",
+  "sure": true,
+  "causes": [
+   {
+    "entity": "shop/Deployment/checkoutservice",
+    "fault_type": "configuration change",
+    "explanation": "At 00:22:46, checkoutservice was changed to connect to paymentservice on port 59999 instead of 50051. Its payment calls then timed out dialing that port, causing PlaceOrder failures that propagated to frontend checkout requests.",
+    "started": "00:22:46",
+    "evidence": [
+     "E519461",
+     "E610292",
+     "E118396"
+    ],
+    "confidence": 0.99
+   }
+  ],
+  "not_causes": "The frontend errors are downstream symptoms: the failing PlaceOrder requests report the same payment connection timeout.",
+  "proposed_fix": "Restore PAYMENT_SERVICE_ADDR in shop/Deployment/checkoutservice to paymentservice:50051; have a person approve the change.",
+  "escalated": false,
+  "invented_evidence": []
+ },
+ "facts": {
+  "E118396": "00:23:00 failures surge: checkoutservice hipstershop.CheckoutService/PlaceOrder [Server], 9 errors: failed to charge card: could not charge the card: rpc error: code = Unavailable desc = connection error: desc = \"transport: Error while dialing: dial tcp 10.43.",
+  "E519461": "00:22:46 edited shop/Deployment/checkoutservice between 00:16:16 and 00:22:46: spec.template.spec.containers[server].env[PAYMENT_SERVICE_ADDR].value: paymentservice:50051 => paymentservice:59999",
+  "E610292": "00:23:00 failures surge: checkoutservice hipstershop.PaymentService/Charge [Client], 9 errors: connection error: desc = \"transport: Error while dialing: dial tcp 10.43.159.153:59999: i/o timeout\""
+ },
+ "right": true,
+ "precision": 1.0
+}
