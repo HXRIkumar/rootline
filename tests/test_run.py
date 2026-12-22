@@ -5,6 +5,7 @@ from rootline.evals import run
 from rootline.evals.score import DEV, Answer
 from rootline.investigator.report import Report, Verdict, check
 from rootline.llm import Usage
+from rootline.tools import Fact
 from tests.test_investigator import cause
 
 ANSWER = Answer.from_yaml("""
@@ -15,7 +16,7 @@ groups:
 
 
 def row(incident=4, sure=True, entity="shop/ConfigMap/limits", **extra):
-    facts = {"change-1": "edited shop/ConfigMap/limits", "log-1": "kubelet is fine"}
+    facts = {"change-1": Fact("edited shop/ConfigMap/limits"), "log-1": Fact("kubelet is fine")}
     verdict = Verdict(
         sure=sure,
         causes=[cause(entity, ["change-1", "log-1", "log-9"])],
@@ -30,7 +31,7 @@ def row(incident=4, sure=True, entity="shop/ConfigMap/limits", **extra):
         "usd": 0.01,
         "seconds": 5,
         "report": report.model_dump(),
-        "facts": facts,
+        "facts": {k: f.text for k, f in facts.items()},
     } | extra
 
 
