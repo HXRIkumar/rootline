@@ -151,7 +151,7 @@ func TestCitationsCanBeChecked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	items, missing, err := s.Lookup(ctx, "inc-1", []string{r.Items[0].ID, "alert-deadbeef"})
+	items, missing, err := s.Lookup(ctx, "inc-1", []string{r.Items[0].ID, "E000000"})
 	if err != nil || len(items) != 1 || items[0] != r.Items[0] || len(missing) != 1 {
 		t.Errorf("items=%v missing=%v err=%v", items, missing, err)
 	}
