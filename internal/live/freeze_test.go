@@ -151,13 +151,41 @@ func TestAFailedFreezeKeepsTheOldCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Loki = serve(t, nil) // now answers 404
-	if _, err := c.Freeze(t.Context(), incident(), root, now); err == nil || !strings.Contains(err.Error(), "logs") {
+	c.Brokers = []string{"127.0.0.1:1"} // the cluster's own records are out of reach
+	patience = 300 * time.Millisecond
+	defer func() { patience = 45 * time.Second }()
+	if _, err := c.Freeze(t.Context(), incident(), root, now); err == nil || !strings.Contains(err.Error(), "objects") {
 		t.Errorf("got %v", err)
 	}
 	entries, err := os.ReadDir(root)
 	if err != nil || len(entries) != 1 || entries[0].Name() != id {
 		t.Errorf("left behind: %v, %v", entries, err)
+	}
+}
+
+func TestASlowMonitoringSystemDoesNotStopTheInvestigation(t *testing.T) {
+	c, root := cluster(t), t.TempDir()
+	slow := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	t.Cleanup(slow.Close)
+	c.Jaeger = slow.URL
+	patience = 700 * time.Millisecond
+	defer func() { patience = 45 * time.Second }()
+	id, err := c.Freeze(t.Context(), incident(), root, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := evidence.NewStore(root)
+	t.Cleanup(func() { _ = store.Close() })
+	timeline, err := store.Timeline(t.Context(), id)
+	if err != nil || !strings.Contains(timeline.Items[0].Text, "NOT FULLY AVAILABLE: traces") {
+		t.Errorf("the timeline hides the gap: %v %v", timeline, err)
+	}
+	traces, err := store.Traces(t.Context(), id, "", false)
+	if err != nil || !strings.Contains(traces.Items[0].Text, "WARNING: traces could not be collected in full") {
+		t.Errorf("the traces tool hides the gap: %v %v", traces, err)
+	}
+	if changes, err := store.Changes(t.Context(), id, ""); err != nil || len(changes.Items) == 0 {
+		t.Errorf("the rest of the evidence is gone too: %v", err)
 	}
 }
 
