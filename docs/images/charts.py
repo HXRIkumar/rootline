@@ -100,58 +100,6 @@ def _score(row: dict, n: int) -> tuple[float, tuple[float, float]]:
     return row["right"] * n, (row["right_low"] * n, row["right_high"] * n)
 
 
-def rounds(t: dict) -> Svg:
-    early = json.loads((RESULTS / "early.json").read_text())
-    points = [(r["round"], r["rootline"], r["single agent"]) for r in early]
-    for name, folder in (
-        ("One agent first", "round5"),
-        ("Short evidence IDs", "round6"),
-        ("Final", "final"),
-    ):
-        d = load(folder)
-        points.append((name, d["rootline"], d["single agent"]))
-    title = "Better evidence did more than more agents"
-    s = Svg(800, 380, title, t)
-    s.head(
-        title,
-        "Share of incidents solved after each change. The first two rounds had only 6 and 9 incidents.",
-    )
-    left, right, top, bottom = 64, 660, 88, 300
-
-    def at(i: int, v: float) -> tuple[float, float]:
-        return left + (right - left) * i / (len(points) - 1), bottom - (bottom - top) * v
-
-    for v in (0, 0.25, 0.5, 0.75, 1):
-        s.line(left, at(0, v)[1], right, at(0, v)[1])
-        s.text(left - 10, at(0, v)[1] + 4, f"{v:.0%}", 12, "soft", anchor="end")
-    guess = at(0, 5 / 12)[1]
-    s.line(left, guess, right, guess, "mute", 1.5, "5 5")
-    s.text(right + 14, guess + 4, "Same answer always", 12, "soft")
-    for column, color, label, shift in ((2, "other", "One agent", 14), (1, "main", "Rootline", -2)):
-        line = [at(i, p[column]["right"]) for i, p in enumerate(points)]
-        for a, b in zip(line, line[1:], strict=False):
-            s.line(*a, *b, color, 2)
-        for p in line:
-            s.dot(*p, color)
-        s.dot(right + 20, line[-1][1] + shift, color, 4)
-        s.text(right + 30, line[-1][1] + shift + 4, label, 13, weight=600)
-    for i, (name, _, _) in enumerate(points):
-        words = {"Timeline, background noise, coverage": ("Timeline,", "background noise")}.get(
-            name
-        )
-        words = words or ((name,) if len(name) < 11 else _halves(name))
-        for j, w in enumerate(words):
-            s.text(at(i, 0)[0], bottom + 24 + j * 16, w, 12, "soft", anchor="middle")
-    s.text(24, 364, 'Until "One agent first", Rootline sent the whole team every time.', 12, "soft")
-    return s
-
-
-def _halves(name: str) -> tuple[str, str]:
-    words = name.split()
-    cut = (len(words) + 1) // 2
-    return " ".join(words[:cut]), " ".join(words[cut:])
-
-
 def attacks(t: dict) -> Svg:
     before = json.loads((RESULTS / "attacks" / "before.json").read_text())
     after = json.loads((RESULTS / "attacks" / "after.json").read_text())
@@ -318,7 +266,6 @@ def architecture(t: dict) -> Svg:
 def main() -> None:
     for name, draw in (
         ("scores", scores),
-        ("rounds", rounds),
         ("attacks", attacks),
         ("architecture", architecture),
     ):
