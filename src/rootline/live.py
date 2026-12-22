@@ -30,14 +30,34 @@ def due(since: float, now: float) -> float:
     return max(0.0, since + SETTLE - now)
 
 
-def describe(report: dict) -> str:
+def describe(report: dict, fix: dict | None = None) -> str:
     if not report["sure"]:
         return f"{report['incident']}: not sure. {report['not_causes']}"
     cause = report["causes"][0]
-    return (
+    text = (
         f"{report['incident']}: {cause['entity']} ({cause['fault_type']}, {cause['confidence']:.0%})\n"
-        f"  {cause['explanation']}\n  Proposed fix, needs approval: {report['proposed_fix']}"
+        f"  {cause['explanation']}\n  Suggestion: {report['proposed_fix']}"
     )
+    if fix and "name" in fix:
+        changes = "".join(f"\n    {change}" for change in fix["changes"])
+        text += f"\n  To review and approve: go run ./cmd/approve {fix['name']}{changes}"
+    elif fix:
+        text += f"\n  No automatic fix: {fix['none']}"
+    return text
+
+
+async def propose(
+    stub: live_pb2_grpc.LiveServiceStub, incident: events_pb2.Incident, cause: str, why: str
+) -> dict:
+    """Asks for a fix. The cluster's own history says how to undo the cause; no model writes it."""
+    request = live_pb2.ProposeFixRequest(incident=incident, cause=cause, why=why)
+    try:
+        reply = await stub.ProposeFix(request, timeout=60)
+    except grpc.aio.AioRpcError as e:  # the diagnosis is still worth reading
+        return {"none": f"it could not be proposed: {e.details()}"}
+    if reply.no_fix:
+        return {"none": reply.no_fix}
+    return {"name": reply.name, "changes": list(reply.changes)}
 
 
 async def investigate_incident(
@@ -59,16 +79,22 @@ async def investigate_incident(
         report = await investigate(model, tools, frozen.incident)
         cited = sorted({e for c in report.causes for e in c.evidence})
         facts = {k: f.text for k, f in (await tools.lookup(cited)).items()}
+    seconds = round(time.perf_counter() - started, 1)
+    fix = None
+    if report.named:
+        # The latest version again: the change that caused this may have been recorded meanwhile.
+        fix = await propose(stub, latest(), report.named[0], report.causes[0].explanation)
     return {
         "incident": incident.id,
         "investigated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "signals": incident.signals,
         "freeze_seconds": round(froze, 1),
-        "seconds": round(time.perf_counter() - started, 1),
+        "seconds": seconds,
         "waited": round(model.usage.waited, 1),
         "usd": round(model.usage.usd, 6),
         "report": report.model_dump(),
         "facts": facts,
+        "fix": fix,
     }
 
 
@@ -83,7 +109,10 @@ async def follow(address: str, out: Path, ledger: Ledger) -> None:
             row = await investigate_incident(stub, lambda: latest[name], ledger, opened)
             out.mkdir(parents=True, exist_ok=True)
             (out / f"{name}.json").write_text(json.dumps(row, indent=1) + "\n")
-            print(f"{describe(row['report'])}\n  {row['seconds']} s, ${row['usd']:.4f}", flush=True)
+            print(
+                f"{describe(row['report'], row['fix'])}\n  {row['seconds']} s, ${row['usd']:.4f}",
+                flush=True,
+            )
 
         async for update in stub.WatchIncidents(live_pb2.WatchIncidentsRequest()):
             incident = update.incident

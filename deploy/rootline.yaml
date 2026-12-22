@@ -1,5 +1,8 @@
-# Rootline's services inside the cluster. They can read the shop's settings and events, but not its
-# Secrets, and they can't change anything.
+# Rootline's services inside the cluster, one account each:
+#   intake        reads the shop's settings and events
+#   investigator  reads them too, and may propose a fix
+#   operator      may change the shop, and only does so once a person has approved a fix
+# None of them can read Secrets or approve anything.
 apiVersion: v1
 kind: ServiceAccount
 metadata: {name: intake, namespace: rootline}
@@ -18,6 +21,120 @@ kind: RoleBinding
 metadata: {name: rootline-read, namespace: shop}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: rootline-read}
 subjects: [{kind: ServiceAccount, name: intake, namespace: rootline}]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: investigator, namespace: rootline}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: rootline-investigate, namespace: shop}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: rootline-read}
+subjects: [{kind: ServiceAccount, name: investigator, namespace: rootline}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: rootline-status, namespace: shop}
+rules:
+  - {apiGroups: [""], resources: [pods], verbs: [get, list]}
+  - {apiGroups: [apps], resources: [replicasets], verbs: [get, list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: rootline-status, namespace: shop}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: rootline-status}
+subjects: [{kind: ServiceAccount, name: investigator, namespace: rootline}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: propose, namespace: rootline}
+rules:
+  - {apiGroups: [rootline.hxrikumar.github.io], resources: [fixes], verbs: [create, get, list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: propose, namespace: rootline}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: propose}
+subjects: [{kind: ServiceAccount, name: investigator, namespace: rootline}]
+---
+# For people. Bind it to whoever may approve fixes, and never to one of rootline's own accounts.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: approve, namespace: rootline}
+rules:
+  - {apiGroups: [rootline.hxrikumar.github.io], resources: [fixes], verbs: [get, list, watch]}
+  - {apiGroups: [rootline.hxrikumar.github.io], resources: [approvals], verbs: [create]}
+---
+# Nobody can decide in another person's name.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: rootline-approvals}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - {apiGroups: [rootline.hxrikumar.github.io], apiVersions: ["*"], resources: [approvals], operations: [CREATE]}
+  validations:
+    - expression: object.spec.by == request.userInfo.username
+      message: an approval must carry the name of the account that creates it
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: rootline-approvals}
+spec: {policyName: rootline-approvals, validationActions: [Deny]}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: operator, namespace: rootline}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: carry-out, namespace: rootline}
+rules:
+  - {apiGroups: [rootline.hxrikumar.github.io], resources: [fixes, approvals], verbs: [get, list, watch]}
+  - {apiGroups: [rootline.hxrikumar.github.io], resources: [fixes/status], verbs: [update]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: carry-out, namespace: rootline}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: carry-out}
+subjects: [{kind: ServiceAccount, name: operator, namespace: rootline}]
+---
+# The same kinds as internal/fix allows. Only what restricts others can be deleted, and put back.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: rootline-fix, namespace: shop}
+rules:
+  - {apiGroups: [""], resources: [configmaps, services], verbs: [get, update]}
+  - {apiGroups: [apps], resources: [deployments, statefulsets, daemonsets], verbs: [get, update]}
+  - {apiGroups: [""], resources: [resourcequotas, limitranges], verbs: [get, update, create, delete]}
+  - {apiGroups: [networking.k8s.io], resources: [networkpolicies], verbs: [get, update, create, delete]}
+  - {apiGroups: [autoscaling], resources: [horizontalpodautoscalers], verbs: [get, update, create, delete]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: rootline-fix, namespace: shop}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: rootline-fix}
+subjects: [{kind: ServiceAccount, name: operator, namespace: rootline}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: operator, namespace: rootline}
+spec:
+  strategy: {type: Recreate}   # only one at a time may change the shop
+  selector: {matchLabels: {app: operator}}
+  template:
+    metadata: {labels: {app: operator}}
+    spec:
+      serviceAccountName: operator
+      securityContext: {runAsNonRoot: true, runAsUser: 65532}
+      containers:
+        - name: operator
+          image: rootline:dev
+          imagePullPolicy: Never
+          command: [/operator]
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false}
 ---
 apiVersion: apps/v1
 kind: Deployment

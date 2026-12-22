@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from rootline.v1 import events_pb2 as rootline_dot_v1_dot_events__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x16rootline/v1/live.proto\x12\x0brootline.v1\x1a\x18rootline/v1/events.proto\"\x17\n\x15WatchIncidentsRequest\"K\n\x16WatchIncidentsResponse\x12\x31\n\x08incident\x18\x01 \x01(\x0b\x32\x15.rootline.v1.IncidentR\x08incident\"B\n\rFreezeRequest\x12\x31\n\x08incident\x18\x01 \x01(\x0b\x32\x15.rootline.v1.IncidentR\x08incident\",\n\x0e\x46reezeResponse\x12\x1a\n\x08incident\x18\x01 \x01(\tR\x08incident2\xad\x01\n\x0bLiveService\x12[\n\x0eWatchIncidents\x12\".rootline.v1.WatchIncidentsRequest\x1a#.rootline.v1.WatchIncidentsResponse0\x01\x12\x41\n\x06\x46reeze\x12\x1a.rootline.v1.FreezeRequest\x1a\x1b.rootline.v1.FreezeResponseB:Z8github.com/HXRIkumar/rootline/gen/rootline/v1;rootlinev1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x16rootline/v1/live.proto\x12\x0brootline.v1\x1a\x18rootline/v1/events.proto\"\x17\n\x15WatchIncidentsRequest\"K\n\x16WatchIncidentsResponse\x12\x31\n\x08incident\x18\x01 \x01(\x0b\x32\x15.rootline.v1.IncidentR\x08incident\"B\n\rFreezeRequest\x12\x31\n\x08incident\x18\x01 \x01(\x0b\x32\x15.rootline.v1.IncidentR\x08incident\",\n\x0e\x46reezeResponse\x12\x1a\n\x08incident\x18\x01 \x01(\tR\x08incident\"n\n\x11ProposeFixRequest\x12\x31\n\x08incident\x18\x01 \x01(\x0b\x32\x15.rootline.v1.IncidentR\x08incident\x12\x14\n\x05\x63\x61use\x18\x02 \x01(\tR\x05\x63\x61use\x12\x10\n\x03why\x18\x03 \x01(\tR\x03why\"Y\n\x12ProposeFixResponse\x12\x12\n\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n\x07\x63hanges\x18\x02 \x03(\tR\x07\x63hanges\x12\x15\n\x06no_fix\x18\x03 \x01(\tR\x05noFix2\xfc\x01\n\x0bLiveService\x12[\n\x0eWatchIncidents\x12\".rootline.v1.WatchIncidentsRequest\x1a#.rootline.v1.WatchIncidentsResponse0\x01\x12\x41\n\x06\x46reeze\x12\x1a.rootline.v1.FreezeRequest\x1a\x1b.rootline.v1.FreezeResponse\x12M\n\nProposeFix\x12\x1e.rootline.v1.ProposeFixRequest\x1a\x1f.rootline.v1.ProposeFixResponseB:Z8github.com/HXRIkumar/rootline/gen/rootline/v1;rootlinev1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -41,6 +41,10 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_FREEZEREQUEST']._serialized_end=233
   _globals['_FREEZERESPONSE']._serialized_start=235
   _globals['_FREEZERESPONSE']._serialized_end=279
-  _globals['_LIVESERVICE']._serialized_start=282
-  _globals['_LIVESERVICE']._serialized_end=455
+  _globals['_PROPOSEFIXREQUEST']._serialized_start=281
+  _globals['_PROPOSEFIXREQUEST']._serialized_end=391
+  _globals['_PROPOSEFIXRESPONSE']._serialized_start=393
+  _globals['_PROPOSEFIXRESPONSE']._serialized_end=482
+  _globals['_LIVESERVICE']._serialized_start=485
+  _globals['_LIVESERVICE']._serialized_end=737
 # @@protoc_insertion_point(module_scope)

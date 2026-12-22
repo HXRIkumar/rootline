@@ -59,7 +59,7 @@ func cluster(t *testing.T) Cluster {
 	}
 	version := func(minute int, value string) *pb.ObjectVersion {
 		return &pb.ObjectVersion{At: timestamppb.New(now.Add(time.Duration(minute-10) * time.Minute)), Kind: "ConfigMap", Namespace: "shop", Name: "limits",
-			Body: `{"kind":"ConfigMap","metadata":{"name":"limits","namespace":"shop"},"data":{"max":"` + value + `"}}`}
+			Body: `{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"limits","namespace":"shop"},"data":{"max":"` + value + `"}}`}
 	}
 	gone := version(5, "1")
 	gone.Name, gone.Deleted = "removed", true

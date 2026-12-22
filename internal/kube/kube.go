@@ -36,8 +36,11 @@ func Redact(body map[string]any) {
 	}
 }
 
-// Diff describes each setting that differs, ignoring bookkeeping and status.
-func Diff(before, after map[string]any) []string {
+// Edit is one setting that differs. An empty value means that it isn't set.
+type Edit struct{ Path, Old, New string }
+
+// Edits lists each setting that differs, ignoring bookkeeping and status.
+func Edits(before, after map[string]any) []Edit {
 	a, b := map[string]string{}, map[string]string{}
 	flatten("", Tidy(before), a)
 	flatten("", Tidy(after), b)
@@ -48,16 +51,25 @@ func Diff(before, after map[string]any) []string {
 	for p := range b {
 		paths[p] = true
 	}
-	out := []string{}
+	var out []Edit
 	for p := range paths {
-		old, now := a[p], b[p]
-		if old == now || strings.Contains(p, "pod-template-hash") {
-			continue
+		if a[p] != b[p] && !strings.Contains(p, "pod-template-hash") {
+			out = append(out, Edit{p, a[p], b[p]})
 		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
+}
+
+// Diff describes each edit in one short line.
+func Diff(before, after map[string]any) []string {
+	out := []string{}
+	for _, e := range Edits(before, after) {
+		old, now := e.Old, e.New
 		if strings.Contains(old, "\n") && strings.Contains(now, "\n") {
 			old, now = changedLines(old, now)
 		}
-		out = append(out, fmt.Sprintf("%s: %s => %s", p, Clip(orNone(old), 150), Clip(orNone(now), 150)))
+		out = append(out, fmt.Sprintf("%s: %s => %s", e.Path, Clip(orNone(old), 150), Clip(orNone(now), 150)))
 	}
 	sort.Strings(out)
 	return out
@@ -148,10 +160,15 @@ func Text(m map[string]any, path ...string) string {
 	return s
 }
 
-// Number reads a number at a path, or 0.
+// Number reads a number at a path, or 0. Kubernetes' own client reads whole numbers as int64.
 func Number(m map[string]any, path ...string) float64 {
-	n, _ := Nested(m, path[:len(path)-1]...)[path[len(path)-1]].(float64)
-	return n
+	switch n := Nested(m, path[:len(path)-1]...)[path[len(path)-1]].(type) {
+	case float64:
+		return n
+	case int64:
+		return float64(n)
+	}
+	return 0
 }
 
 // List reads the objects in a list at a path.

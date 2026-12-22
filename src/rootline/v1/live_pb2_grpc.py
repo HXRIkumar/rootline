@@ -25,6 +25,11 @@ class LiveServiceStub:
                 request_serializer=rootline_dot_v1_dot_live__pb2.FreezeRequest.SerializeToString,
                 response_deserializer=rootline_dot_v1_dot_live__pb2.FreezeResponse.FromString,
                 _registered_method=True)
+        self.ProposeFix = channel.unary_unary(
+                '/rootline.v1.LiveService/ProposeFix',
+                request_serializer=rootline_dot_v1_dot_live__pb2.ProposeFixRequest.SerializeToString,
+                response_deserializer=rootline_dot_v1_dot_live__pb2.ProposeFixResponse.FromString,
+                _registered_method=True)
 
 
 class LiveServiceServicer:
@@ -45,6 +50,13 @@ class LiveServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ProposeFix(self, request, context):
+        """Proposes to undo what changed in the object at fault. Nothing happens until a person approves.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_LiveServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -57,6 +69,11 @@ def add_LiveServiceServicer_to_server(servicer, server):
                     servicer.Freeze,
                     request_deserializer=rootline_dot_v1_dot_live__pb2.FreezeRequest.FromString,
                     response_serializer=rootline_dot_v1_dot_live__pb2.FreezeResponse.SerializeToString,
+            ),
+            'ProposeFix': grpc.unary_unary_rpc_method_handler(
+                    servicer.ProposeFix,
+                    request_deserializer=rootline_dot_v1_dot_live__pb2.ProposeFixRequest.FromString,
+                    response_serializer=rootline_dot_v1_dot_live__pb2.ProposeFixResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -114,6 +131,33 @@ class LiveService:
             '/rootline.v1.LiveService/Freeze',
             rootline_dot_v1_dot_live__pb2.FreezeRequest.SerializeToString,
             rootline_dot_v1_dot_live__pb2.FreezeResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ProposeFix(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/rootline.v1.LiveService/ProposeFix',
+            rootline_dot_v1_dot_live__pb2.ProposeFixRequest.SerializeToString,
+            rootline_dot_v1_dot_live__pb2.ProposeFixResponse.FromString,
             options,
             channel_credentials,
             insecure,
