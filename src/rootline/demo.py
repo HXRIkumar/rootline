@@ -70,7 +70,7 @@ def opened_after(watch: Watch, moment: float) -> events_pb2.Incident | None:
 
 
 async def one(fault: dict, watch: Watch, out: Path, ledger: Ledger, kubeconfig: Path) -> dict:
-    print(f"\n== {fault['name']}: {fault['what']}", flush=True)
+    print(f"\n== {time.strftime('%H:%M:%S')} {fault['name']}: {fault['what']}", flush=True)
     injected = time.time()
     try:
         for command in fault["inject"]:
@@ -110,6 +110,7 @@ async def main_async(args: argparse.Namespace) -> None:
         watch = Watch(live_pb2_grpc.LiveServiceStub(channel))
         background = asyncio.create_task(watch.run())
         try:
+            await asyncio.sleep(5)  # incidents that are already open arrive first
             for fault in faults:
                 # Each fault starts from a healthy shop, or its incident would join the last one.
                 await watch.until(
