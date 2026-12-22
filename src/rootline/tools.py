@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 import grpc
 from mcp import ClientSession
@@ -12,13 +12,18 @@ from rootline.v1 import evidence_pb2 as pb
 from rootline.v1 import evidence_pb2_grpc as rpc
 
 
+class Fact(NamedTuple):
+    text: str
+    claim: bool = False  # an application wrote it, so it proves nothing about the cluster by itself
+
+
 class Evidence(Protocol):
     """What an investigation needs from the outside world."""
 
     specs: list[dict]  # tool definitions in the form the model expects
 
     async def call(self, name: str, arguments: dict) -> str: ...
-    async def lookup(self, ids: Sequence[str]) -> dict[str, str]: ...
+    async def lookup(self, ids: Sequence[str]) -> dict[str, Fact]: ...
 
 
 class ToolServer:
@@ -48,14 +53,14 @@ class ToolServer:
         text = "\n".join(c.text for c in result.content if c.type == "text")
         return f"The tool failed: {text}" if result.is_error else text
 
-    async def lookup(self, ids: Sequence[str]) -> dict[str, str]:
-        """The text of each real evidence ID. Invented IDs are simply absent."""
+    async def lookup(self, ids: Sequence[str]) -> dict[str, Fact]:
+        """Each real piece of evidence by ID. Invented IDs are simply absent."""
         if not ids:
             return {}
         found = await self._stub.GetEvidence(
             pb.GetEvidenceRequest(incident=self._incident, ids=list(ids))
         )
-        return {i.id: i.text for i in found.items}
+        return {i.id: Fact(i.text, i.claim) for i in found.items}
 
 
 @asynccontextmanager

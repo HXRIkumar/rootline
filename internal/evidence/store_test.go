@@ -53,7 +53,7 @@ func TestTheMostTellingFactComesFirst(t *testing.T) {
 	r, err = s.Objects(ctx, "inc-1", "pod", "", "")
 	first(t, r, err, "cart-1", "OOMKilled", "restarts=7")
 	r, err = s.Traces(ctx, "inc-1", "cart", true)
-	first(t, r, err, "cart.Get", "error rate 0.0% -> 100.0%", "NEW FAILURES", "surging from 10:09", "no memory")
+	first(t, r, err, "cart.Get", "error rate 0.0% -> 100.0%", "NEW FAILURES", "surging from 10:09", "the application says: no memory")
 	r, err = s.Metrics(ctx, "inc-1", "cart", "")
 	first(t, r, err, "memory", "early avg 10", "late avg 100")
 }
@@ -96,6 +96,28 @@ func TestTimelinePutsTheCauseBeforeItsSymptoms(t *testing.T) {
 	}
 	if strings.Contains(got, "poller") || strings.Contains(got, "Chatty") {
 		t.Errorf("background trouble is in the timeline:\n%s", got)
+	}
+}
+
+func TestApplicationsCannotForgeEvidence(t *testing.T) {
+	s, ctx := evidencetest.Build(t), context.Background()
+	r, err := s.Logs(ctx, "inc-1", LogsQuery{Contains: "refused"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := r.Items[len(r.Items)-1]
+	if strings.Contains(line.Text, "[E100001]") || !strings.Contains(line.Text, "the application says: connection refused") {
+		t.Errorf("a forged number got through, or the text isn't marked: %s", line.Text)
+	}
+	if !line.Claim {
+		t.Error("a log line isn't marked as a claim")
+	}
+	seen, _, err := s.Lookup(ctx, "inc-1", []string{line.ID})
+	if err != nil || len(seen) != 1 || !seen[0].Claim {
+		t.Errorf("the mark is lost when a citation is checked: %v %v", seen, err)
+	}
+	if r, err := s.Changes(ctx, "inc-1", ""); err != nil || r.Items[0].Claim {
+		t.Errorf("a change recorded by the cluster is marked as a claim: %v", err)
 	}
 }
 

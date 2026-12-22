@@ -38,7 +38,7 @@ func result(r evidence.Result) *pb.Result {
 func items(in []evidence.Item) []*pb.Item {
 	out := make([]*pb.Item, len(in))
 	for i, it := range in {
-		out[i] = &pb.Item{Id: it.ID, Text: it.Text}
+		out[i] = &pb.Item{Id: it.ID, Text: it.Text, Claim: it.Claim}
 	}
 	return out
 }
