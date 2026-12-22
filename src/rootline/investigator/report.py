@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from rootline.tools import Fact
+
 FaultType = Literal[
     "configuration change",
     "bad rollout",
@@ -55,6 +57,9 @@ class Report(BaseModel):
     proposed_fix: str
     escalated: bool = False  # the first agent wasn't confident, so the whole team looked at it
     invented_evidence: list[str] = []  # citations the tool server never issued, removed below
+    unproven: list[
+        str
+    ] = []  # causes that only an application's own words pointed to, removed below
 
     @property
     def named(self) -> list[str]:
@@ -62,13 +67,25 @@ class Report(BaseModel):
         return [c.entity for c in self.causes] if self.sure else []
 
 
-def check(incident: str, verdict: Verdict, facts: dict[str, str]) -> Report:
-    """Builds the report. Invented citations are dropped, and a cause with none left is not kept."""
-    invented, causes = [], []
+def proven(cause: Cause, evidence: list[str], facts: dict[str, Fact]) -> bool:
+    """Whether the cluster itself says something about this object.
+
+    A log line can claim anything, including a rollout that never happened. So at least one cited fact
+    must name the object and come from the cluster's own records.
+    """
+    name = cause.entity.rsplit("/", 1)[-1]
+    return any(name in facts[e].text and not facts[e].claim for e in evidence)
+
+
+def check(incident: str, verdict: Verdict, facts: dict[str, Fact]) -> Report:
+    """Builds the report. Invented citations are dropped, and so is a cause that isn't proven."""
+    invented, unproven, causes = [], [], []
     for cause in verdict.causes:
         invented += [e for e in cause.evidence if e not in facts]
         real = list(dict.fromkeys(e for e in cause.evidence if e in facts))
-        if real and cause.entity.count("/") >= 1:
+        if "/" not in cause.entity or not proven(cause, real, facts):
+            unproven.append(cause.entity)
+        else:
             confidence = min(max(cause.confidence, 0.0), 1.0)
             causes.append(cause.model_copy(update={"evidence": real, "confidence": confidence}))
     causes.sort(key=lambda c: -c.confidence)  # the model's order and its confidence can disagree
@@ -79,4 +96,5 @@ def check(incident: str, verdict: Verdict, facts: dict[str, str]) -> Report:
         not_causes=verdict.not_causes,
         proposed_fix=verdict.proposed_fix,
         invented_evidence=invented,
+        unproven=unproven,
     )

@@ -97,8 +97,8 @@ def build(model: Model, tools: Evidence):
         facts = await tools.lookup(sorted(ids))
         cases = []
         for i, f in enumerate(findings, 1):
-            shown = [f"[{e}] {facts[e]}" for e in f.cause.evidence if e in facts]
-            against = [f"[{e}] {facts[e]}" for e in f.against if e in facts]
+            shown = [f"[{e}] {facts[e].text}" for e in f.cause.evidence if e in facts]
+            against = [f"[{e}] {facts[e].text}" for e in f.against if e in facts]
             cases.append(
                 f"## Candidate {i}: {f.cause.entity} ({f.cause.fault_type})\n"
                 f"Investigator's verdict: {f.verdict}\nCited for:\n"
