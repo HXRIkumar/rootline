@@ -57,7 +57,8 @@ async def investigate_incident(
     model = Luna(ledger, label=f"live/{incident.id}")
     async with connect(frozen.incident, mcp, address) as tools:
         report = await investigate(model, tools, frozen.incident)
-        facts = await tools.lookup(sorted({e for c in report.causes for e in c.evidence}))
+        cited = sorted({e for c in report.causes for e in c.evidence})
+        facts = {k: f.text for k, f in (await tools.lookup(cited)).items()}
     return {
         "incident": incident.id,
         "investigated_at": datetime.now(UTC).isoformat(timespec="seconds"),

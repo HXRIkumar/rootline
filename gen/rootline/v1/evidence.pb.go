@@ -26,6 +26,7 @@ type Item struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	Claim         bool                   `protobuf:"varint,3,opt,name=claim,proto3" json:"claim,omitempty"` // an application wrote the text, so it proves nothing about the cluster by itself
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -72,6 +73,13 @@ func (x *Item) GetText() string {
 		return x.Text
 	}
 	return ""
+}
+
+func (x *Item) GetClaim() bool {
+	if x != nil {
+		return x.Claim
+	}
+	return false
 }
 
 type Result struct {
@@ -1438,10 +1446,11 @@ var File_rootline_v1_evidence_proto protoreflect.FileDescriptor
 
 const file_rootline_v1_evidence_proto_rawDesc = "" +
 	"\n" +
-	"\x1arootline/v1/evidence.proto\x12\vrootline.v1\"*\n" +
+	"\x1arootline/v1/evidence.proto\x12\vrootline.v1\"@\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"[\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x14\n" +
+	"\x05claim\x18\x03 \x01(\bR\x05claim\"[\n" +
 	"\x06Result\x12'\n" +
 	"\x05items\x18\x01 \x03(\v2\x11.rootline.v1.ItemR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x12\n" +

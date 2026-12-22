@@ -33,7 +33,8 @@ async def run_once(system: str, incident: int, run: int, ledger: Ledger, effort:
         async with connect(f"Scenario-{incident}") as tools:
             report = await SYSTEMS[system](model, tools, f"Scenario-{incident}")
             cited = sorted({e for c in report.causes for e in c.evidence})
-            row |= {"report": report.model_dump(), "facts": await tools.lookup(cited)}
+            facts = {k: f.text for k, f in (await tools.lookup(cited)).items()}
+            row |= {"report": report.model_dump(), "facts": facts}
             row["tool_calls"] = len(tools.calls)
     except* BudgetExceeded:
         raise

@@ -7,12 +7,14 @@ from typing import Any as _Any, ClassVar as _ClassVar, Optional as _Optional, Un
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class Item(_message.Message):
-    __slots__ = ("id", "text")
+    __slots__ = ("id", "text", "claim")
     ID_FIELD_NUMBER: _ClassVar[int]
     TEXT_FIELD_NUMBER: _ClassVar[int]
+    CLAIM_FIELD_NUMBER: _ClassVar[int]
     id: str
     text: str
-    def __init__(self, id: _Optional[str] = ..., text: _Optional[str] = ...) -> None: ...
+    claim: bool
+    def __init__(self, id: _Optional[str] = ..., text: _Optional[str] = ..., claim: _Optional[bool] = ...) -> None: ...
 
 class Result(_message.Message):
     __slots__ = ("items", "total", "hint")
