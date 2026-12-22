@@ -24,7 +24,7 @@ from rootline.v1 import events_pb2, live_pb2, live_pb2_grpc
 
 NAMESPACE = "shop"
 DETECT_WITHIN = 420  # seconds
-QUIET_WITHIN = 900
+QUIET_WITHIN = 1800
 
 
 def kubectl(command: str, kubeconfig: Path) -> str:
@@ -69,6 +69,11 @@ def opened_after(watch: Watch, moment: float) -> events_pb2.Incident | None:
     return min(fresh, key=lambda i: i.opened.ToNanoseconds(), default=None)
 
 
+def save(row: dict, out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{row['fault']}.json").write_text(json.dumps(row, indent=1) + "\n")
+
+
 async def one(fault: dict, watch: Watch, out: Path, ledger: Ledger, kubeconfig: Path) -> dict:
     print(f"\n== {time.strftime('%H:%M:%S')} {fault['name']}: {fault['what']}", flush=True)
     injected = time.time()
@@ -82,7 +87,9 @@ async def one(fault: dict, watch: Watch, out: Path, ledger: Ledger, kubeconfig: 
         try:
             incident = await watch.until(lambda: opened_after(watch, injected), DETECT_WITHIN)
         except TimeoutError:
-            return row | {"detected": False, "right": False}
+            row |= {"detected": False, "right": False}
+            save(row, out)
+            return row
         row |= {"detected": True, "detected_after": round(time.time() - injected)}
         print(f"   incident opened after {row['detected_after']} s", flush=True)
         row |= await investigate_incident(
@@ -93,8 +100,7 @@ async def one(fault: dict, watch: Watch, out: Path, ledger: Ledger, kubeconfig: 
         result = score(Answer.from_yaml(yaml.safe_dump(fault["answer"])), named)
         row |= {"right": result.top1, "precision": result.precision_at_full_recall}
         print(f"   {'RIGHT' if result.top1 else 'WRONG'}  {describe(report)}", flush=True)
-        out.mkdir(parents=True, exist_ok=True)
-        (out / f"{fault['name']}.json").write_text(json.dumps(row, indent=1) + "\n")
+        save(row, out)
         return row
     finally:
         for command in fault["restore"]:

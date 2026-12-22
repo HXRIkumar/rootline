@@ -140,7 +140,8 @@ def test_every_live_fault_is_complete_and_undone():
     assert len({f["name"] for f in faults}) == len(faults) >= 3
     for fault in faults:
         assert Answer.from_yaml(yaml.safe_dump(fault["answer"])).causes
-        assert len(fault["restore"]) == len(fault["inject"]) + len(fault["decoy"])
+        lasting = [c for c in fault["inject"] if not c.startswith("rollout restart")]
+        assert len(fault["restore"]) == len(lasting) + len(fault["decoy"])
 
 
 def test_evidence_gets_time_to_arrive():
