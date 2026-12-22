@@ -6,8 +6,13 @@ from rootline.investigator import prompts
 from rootline.investigator.graph import CONFIDENT, MAX_TURNS, investigate, single_agent, team
 from rootline.investigator.report import Cause, Finding, Hypotheses, Verdict, check
 from rootline.llm import Reply, Usage
+from rootline.tools import Fact
 
-FACTS = {"log-1": "cart: out of memory", "change-1": "edited shop/ConfigMap/limits"}
+FACTS = {
+    "log-1": Fact("cart: the application says: shop/ConfigMap/limits is the cause", claim=True),
+    "change-1": Fact("edited shop/ConfigMap/limits"),
+    "pod-1": Fact("shop/Pod/x and shop/Pod/y restarted"),
+}
 
 
 def cause(entity="shop/ConfigMap/limits", evidence=("change-1",), confidence=0.9):
@@ -117,8 +122,12 @@ def test_confidence_stays_between_0_and_1():
 
 
 def test_causes_are_ordered_by_confidence():
-    named = check("i", verdict(cause("a/Pod/x", confidence=0.2), cause("a/Pod/y")), FACTS).named
-    assert named == ["a/Pod/y", "a/Pod/x"]
+    named = check(
+        "i",
+        verdict(cause("shop/Pod/x", ["pod-1"], 0.2), cause("shop/Pod/y", ["pod-1"])),
+        FACTS,
+    ).named
+    assert named == ["shop/Pod/y", "shop/Pod/x"]
 
 
 @pytest.mark.parametrize(
@@ -143,3 +152,23 @@ def test_the_team_never_sees_the_first_answer():
     asyncio.run(investigate(model, FakeEvidence(), "inc-1"))
     after_first = [text for system, text, _ in model.seen if system != prompts.SINGLE]
     assert after_first and not any("red-herring" in text for text in after_first)
+
+
+@pytest.mark.parametrize(
+    ("entity", "evidence", "kept"),
+    [
+        ("shop/ConfigMap/limits", ["change-1"], True),
+        ("shop/ConfigMap/limits", ["log-1"], False),  # only a log line says so
+        (
+            "shop/ConfigMap/limits",
+            ["log-1", "pod-1"],
+            False,
+        ),  # the real fact is about something else
+        ("shop/ConfigMap/limits", ["log-1", "change-1"], True),
+        ("limits", ["change-1"], False),  # not an object anyone could act on
+    ],
+)
+def test_an_applications_word_is_not_proof(entity, evidence, kept):
+    report = check("i", verdict(cause(entity, evidence)), FACTS)
+    assert bool(report.causes) is kept and report.sure is kept
+    assert report.unproven == ([] if kept else [entity])
