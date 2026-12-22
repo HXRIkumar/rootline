@@ -18,6 +18,15 @@ NAMES = {
 }
 
 
+OUTCOMES = {
+    "Fixed": "Fixed",
+    "RolledBack": "Didn't help, so it was taken back",
+    "Unverified": "Applied, but couldn't be checked",
+    "Refused": "Refused",
+    "Failed": "**Failed**",
+}
+
+
 def pct(x: float | None) -> str:
     return "–" if x is None else f"{x:.0%}"
 
@@ -96,7 +105,9 @@ def fixes(folder: Path) -> str:
         quiet = "–"
         if end.get("phase") == "Fixed":
             quiet = f"{seconds(end['quietSince']) - seconds(end['appliedAt']):.0f} s"
-        lines.append(f"| {r['what']} | {changes} | {quiet} | {end.get('phase', 'No fix')} |")
+        lines.append(
+            f"| {r['what']} | {changes} | {quiet} | {OUTCOMES.get(end.get('phase'), 'No fix')} |"
+        )
     return "\n".join(lines)
 
 

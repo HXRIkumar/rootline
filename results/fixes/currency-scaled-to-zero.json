@@ -1,0 +1,59 @@
+{
+ "fault": "currency-scaled-to-zero",
+ "what": "Somebody scales the currency service down to nothing.",
+ "detected": true,
+ "detected_after": 64,
+ "incident": "inc-fd82a24f08938138",
+ "investigated_at": "2026-12-22T14:44:45+00:00",
+ "signals": 3,
+ "freeze_seconds": 0.8,
+ "seconds": 5.4,
+ "waited": 0.0,
+ "usd": 0.00078,
+ "report": {
+  "incident": "inc-fd82a24f08938138",
+  "sure": true,
+  "causes": [
+   {
+    "entity": "shop/Deployment/currencyservice",
+    "fault_type": "configuration change",
+    "explanation": "At 14:43 the currencyservice replica count was changed from 1 to 0, leaving no serving instance. Frontend currency lookups and checkout currency conversions then failed with connection refused, driving the frontend error surge.",
+    "started": "14:43:00",
+    "evidence": [
+     "E602227",
+     "E177063",
+     "E772767",
+     "E529118"
+    ],
+    "confidence": 0.99
+   }
+  ],
+  "not_causes": "The emailservice readiness and liveness failures occurred earlier and do not explain the currency-service connection refusals or the incident-onset frontend failures.",
+  "proposed_fix": "Restore shop/Deployment/currencyservice to one replica (or its prior healthy replica count), after approval.",
+  "escalated": false,
+  "invented_evidence": [],
+  "unproven": []
+ },
+ "facts": {
+  "E177063": "frontend hipstershop.CurrencyService/GetSupportedCurrencies [Client] calls=188 errors=83 NEW FAILURES, first 14:43:15, surging from 14:43, error rate 0.0% -> 46.9%, p95 3.0ms -> 7.4ms, the application says: connection error: desc = \"transport: Error while dialing: dial tcp 10.43.218.220:7000: connect: connection refused\"",
+  "E529118": "HighErrorRate severity=critical namespace=shop service=frontend active since 14:44:14, seen in 1 of 1 checks: 60.4% of requests in frontend fail",
+  "E602227": "14:43:10 edited shop/Deployment/currencyservice between 14:04:10 and 14:43:10: spec.replicas: 1 => 0",
+  "E772767": "checkoutservice hipstershop.CurrencyService/Convert [Client] calls=25 errors=4 NEW FAILURES, first 14:43:32, surging from 14:43, error rate -% -> 19.0%, p95 -ms -> 18.8ms, the application says: connection error: desc = \"transport: Error while dialing: dial tcp 10.43.218.220:7000: connect: connection refused\""
+ },
+ "fix": {
+  "name": "inc-fd82a24f08938138",
+  "changes": [
+   "/spec/replicas: 0 => 1"
+  ]
+ },
+ "right": true,
+ "precision": 1.0,
+ "outcome": {
+  "appliedAt": "2026-12-22T14:44:46Z",
+  "approvedBy": "system:admin",
+  "finishedAt": "2026-12-22T14:48:31Z",
+  "message": "no alerts for 2m0s; checkoutservice answered 29 requests, 0 of them failed, and normally answers 28; frontend answered 194 requests, 0 of them failed, and normally answers 167",
+  "phase": "Fixed",
+  "quietSince": "2026-12-22T14:46:31Z"
+ }
+}

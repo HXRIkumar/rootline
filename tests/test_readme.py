@@ -47,7 +47,7 @@ def test_numbers_come_from_the_result_files(tmp_path):
     assert "1.5 of 2 (50% to 100%)" in text and "$0.0030" in text and "| 6 | 50% |" in text
     assert "| A bad limit. |" in text and "**no**" in text  # a miss is shown like a success
     assert "| A bad scale. | `replicas`: 0 => 1 | 42 s | Fixed |" in text
-    assert "| A wrong guess. | `replicas`: 0 => 1 | – | RolledBack |" in text
+    assert "| A wrong guess. | `replicas`: 0 => 1 | – | Didn't help, so it was taken back |" in text
     assert "old" not in text and text.startswith("before") and text.endswith("after\n")
     assert readme.fill(text, tmp_path) == text
 
