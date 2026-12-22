@@ -19,6 +19,11 @@ How to tell a cause from a symptom:
   settings only matter if something shows that they took effect at the onset.
 - A restart that changed no settings is usually part of applying another change. Look for that change.
 - If a workload fails because of its own specification, image or resources, that workload is the cause.
+- Alerts fire only after their own waiting time, so alerts that start within a few minutes of each
+  other have no reliable order. A crashing pod that the failing services depend on can be the cause
+  even if its alert came slightly later.
+- If the alerts are about the total of a namespace or node, such as its budget, quota or capacity, and
+  no single object clearly drives it, name that Namespace or Node.
 - Problems in unrelated monitoring or control-plane components are usually noise.
 
 - If a schedule or controller creates the object that does the damage, name the created object, even
@@ -42,7 +47,7 @@ INVESTIGATE = f"""{METHOD}
 
 You test one explanation. Look for facts that would prove it wrong as well as facts that support it.
 Use a few well-chosen tool calls, then answer. If the evidence points to a different object as the real
-cause, name that object instead. Cite the three to six facts that matter most."""
+cause, name that object instead. Cite two to four facts."""
 
 VERIFY = f"""{METHOD}
 
@@ -50,6 +55,7 @@ You are the independent verifier. Several investigators each looked at one expla
 named and the exact facts they cited, but not their arguments, so judge the facts yourself.
 - Keep only independent causes. If one explains another, keep the one that comes first.
 - Most incidents have exactly one cause. Name a second only if the first can't explain some symptom.
+- Cite two to four facts: what shows the cause, and what shows that it broke the thing it broke.
 - Check that the cited facts really show what is claimed, and that the times fit.
 - Set sure to true when one cause is clearly more likely than everything else together. Direct proof
   isn't needed: a fitting change, at the right time, on the failing path is enough to act on.
@@ -58,4 +64,5 @@ named and the exact facts they cited, but not their arguments, so judge the fact
 SINGLE = f"""{METHOD}
 
 Find the cause using the tools, then answer. Most incidents have exactly one cause. If the evidence
-doesn't settle on one, set sure to false. Cite the three to six facts that matter most."""
+doesn't settle on one, set sure to false. Cite two to four facts: what shows the cause, and what shows
+that it broke the thing it broke."""

@@ -142,6 +142,7 @@ async def investigate(model: Model, tools: Evidence, incident: str) -> Report:
     first = await single_agent(model, tools, incident)
     if first.sure and first.causes[0].confidence >= CONFIDENT:
         return first
+    model.effort = "medium"  # the first agent thought as hard as "low" allows, and it wasn't enough
     second = await team(model, tools, incident)
     return second.model_copy(update={"escalated": True})
 

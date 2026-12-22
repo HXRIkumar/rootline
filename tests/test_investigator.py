@@ -42,6 +42,8 @@ class FakeEvidence:
 class FakeModel:
     """Answers by schema. Investigators call one tool first unless told to never stop."""
 
+    effort = "low"
+
     def __init__(self, final, never_stop=False):
         self.final, self.never_stop = final, never_stop
         self.usage, self.seen = Usage(), []
@@ -133,6 +135,7 @@ def test_the_team_is_called_only_when_the_first_agent_is_not_confident(first, es
     report = asyncio.run(investigate(model, FakeEvidence(), "inc-1"))
     assert report.escalated == escalated
     assert (prompts.VERIFY in [s for s, _, _ in model.seen]) == escalated
+    assert model.effort == ("medium" if escalated else "low")
 
 
 def test_the_team_never_sees_the_first_answer():

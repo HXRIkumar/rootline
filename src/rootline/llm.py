@@ -98,6 +98,7 @@ class Reply:
 
 class Model(Protocol):
     usage: Usage
+    effort: str  # how hard to think: "low", "medium" or "high"
 
     async def ask(
         self,
