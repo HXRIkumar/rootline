@@ -121,6 +121,8 @@ async def one(
         row |= {"detected": True, "detected_after": round(time.time() - injected)}
         print(f"   incident opened after {row['detected_after']} s", flush=True)
         if fix == "wrong":
+            row["fault"] = "wrong-on-purpose"
+            row["what"] += " The fix was for a different service, on purpose."
             row |= await fix_wrong_thing(watch, incident.id, fault)
             row["outcome"] = await asyncio.to_thread(carry_out, row["fix"]["name"], kubeconfig)
             save(row, out)

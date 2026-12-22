@@ -1,0 +1,59 @@
+{
+ "fault": "blocked-catalogue",
+ "what": "A network policy closes off the product catalogue, and a routine restart of the frontend sets it off.",
+ "detected": true,
+ "detected_after": 9,
+ "incident": "inc-be0c69fa9ccdf5c1",
+ "investigated_at": "2026-12-22T14:19:47+00:00",
+ "signals": 7,
+ "freeze_seconds": 0.5,
+ "seconds": 7.6,
+ "waited": 0.0,
+ "usd": 0.001588,
+ "report": {
+  "incident": "inc-be0c69fa9ccdf5c1",
+  "sure": true,
+  "causes": [
+   {
+    "entity": "shop/NetworkPolicy/catalogue-hardening",
+    "fault_type": "network",
+    "explanation": "The policy was recreated at 14:18, matching the onset of new Product Catalog connection-refused errors. Frontend and recommendationservice both fail on calls to productcatalogservice, so the policy disrupted their shared dependency and accounts for the service error surge.",
+    "started": "14:18:10",
+    "evidence": [
+     "E121942",
+     "E429866",
+     "E260076",
+     "E894430"
+    ],
+    "confidence": 0.93
+   }
+  ],
+  "not_causes": "The checkoutservice address change caused earlier checkout timeouts, but it was reverted before the 14:18 surge; the new failures are on calls to productcatalogservice, not paymentservice [E239538] [E486602] [E197724] [E429866].",
+  "proposed_fix": "Have an operator remove or correct shop/NetworkPolicy/catalogue-hardening so it permits the required traffic to productcatalogservice.",
+  "escalated": false,
+  "invented_evidence": [],
+  "unproven": []
+ },
+ "facts": {
+  "E121942": "14:18:10 created shop/NetworkPolicy/catalogue-hardening at 12-22 14:18:10",
+  "E260076": "recommendationservice /hipstershop.ProductCatalogService/ListProducts [Client] calls=81 errors=9 NEW FAILURES, first 14:18:23, surging from 14:18, error rate 0.0% -> 14.3%, p95 1.6ms -> 4.0ms, the application says: _InactiveRpcError: <_InactiveRpcError of RPC that terminated with: status = StatusCode.UNAVAILABLE details = \"failed to connect to all addresses; last error: UNKNOWN: ipv4:10.43.39.126:3550: Failed to conn\u2026",
+  "E429866": "frontend hipstershop.ProductCatalogService/GetProduct [Client] calls=504 errors=65 NEW FAILURES, first 14:18:23, surging from 14:18, error rate 0.0% -> 15.7%, p95 0.4ms -> 1.3ms, the application says: connection error: desc = \"transport: Error while dialing: dial tcp 10.43.39.126:3550: connect: connection refused\"",
+  "E894430": "frontend -> recommendationservice calls=80 errors=9 p95=11.4ms, calls early 12 late 62"
+ },
+ "fix": {
+  "name": "inc-be0c69fa9ccdf5c1",
+  "changes": [
+   "delete the whole object: {\"apiVersion\":\"networking.k8s.io/v1\",\"kind\":\"NetworkPolicy\",\"metadata\":{\"annotations\":{},\"name\":\"catalogue-hardening\",\"namespace\":\"shop\"},\"spec\":{\"podSelector\":{\"matchLabels\":{\"app\":\"productcatalogservice\"}},\"policyTypes\":[\"Ingress\"]}}"
+  ]
+ },
+ "right": true,
+ "precision": 1.0,
+ "outcome": {
+  "appliedAt": "2026-12-22T14:19:49Z",
+  "approvedBy": "system:admin",
+  "finishedAt": "2026-12-22T14:23:19Z",
+  "message": "no alerts for 2m0s; frontend answered 165 requests, 0 of them failed, and normally answers 176; recommendationservice answered 144 requests, 0 of them failed, and normally answers 158",
+  "phase": "Fixed",
+  "quietSince": "2026-12-22T14:21:19Z"
+ }
+}

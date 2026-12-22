@@ -129,21 +129,37 @@ The model names the cause, but **it never writes the fix**. Code compares the ob
 and proposes to undo what changed. If it can't undo all of it, it says so and leaves the repair to a person.
 
 ```text
-$ go run ./cmd/approve inc-…
-@@EXAMPLE@@
+$ go run ./cmd/approve inc-02300ba728c7713b
+Object    shop/Deployment/checkoutservice
+Changes
+   /spec/template/spec/containers/server/env[PAYMENT_SERVICE_ADDR].value: paymentservice:59999 => paymentservice:50051
+
+Type approve or reject, or press Enter to decide later: approve
+19:40:12 Checking: not yet: Deployment/checkoutservice isn't fully running
+19:40:17 Checking: not yet: still firing: HighErrorRate
+19:43:02 Fixed: no alerts for 2m0s; checkoutservice answered 39 requests, 1 of them failed, and normally answers 32
 ```
 
 Then the operator applies exactly that, and watches. If the alerts don't stop within ten minutes, it puts
 everything back.
 
 <!-- fixes:start -->
+| Fault | What the fix undid | Trouble stopped after | Outcome |
+|---|---|---|---|
+| A network policy closes off the product catalogue, and a routine restart of the frontend sets it off. | Deleted the new object | 90 s | Fixed |
+| Somebody scales the currency service down to nothing. | `replicas`: 0 => 1 | 105 s | Fixed |
+| The recommendation service gets less memory than it needs and is killed again and again. | `resources.limits.memory`: 30Mi => 450Mi<br>`resources.requests.memory`: 20Mi => 220Mi | 331 s | Fixed |
+| Somebody scales the currency service down to nothing. The fix was for a different service, on purpose. | `env[LOG_LEVEL].name`: LOG_LEVEL => (none)<br>`env[LOG_LEVEL].value`: info => (none) | – | Didn't help, so it was taken back |
+| Checkout is told to call payment on a port where nothing listens. | `env[PAYMENT_SERVICE_ADDR].value`: paymentservice:59999 => paymentservice:50051 | 50 s | Fixed |
 <!-- fixes:end -->
 
-@@FIXNOTE@@
+One run of each, and my test script did the approving. My first version called a fix good once the alert went
+quiet. In a shop with little traffic the alert had [paused by itself](results/fixes/attempts), seconds before the
+fix. So now the affected services must also answer requests as they did before.
 
 **Kubernetes enforces the approval, not a prompt.** Whoever proposes a fix can't approve it, and nobody can edit a
 fix or a decision afterwards, not even an administrator. If the object has changed since the proposal, nothing
-happens. [Tests](internal/operator/operator_test.go) try 15 ways around this against a real API server, on every
+happens. [Tests](internal/operator/operator_test.go) try 17 forbidden actions against a real API server, on every
 pull request.
 
 ### Against planted text

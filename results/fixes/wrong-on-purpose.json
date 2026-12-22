@@ -1,0 +1,20 @@
+{
+ "fault": "wrong-on-purpose",
+ "what": "Somebody scales the currency service down to nothing. The fix was for a different service, on purpose.",
+ "detected": true,
+ "detected_after": 64,
+ "fix": {
+  "name": "inc-71bca6cf18655827",
+  "changes": [
+   "/spec/template/spec/containers/server/env[LOG_LEVEL].name: LOG_LEVEL => (none)",
+   "/spec/template/spec/containers/server/env[LOG_LEVEL].value: info => (none)"
+  ]
+ },
+ "outcome": {
+  "appliedAt": "2026-12-22T14:55:44Z",
+  "approvedBy": "system:admin",
+  "finishedAt": "2026-12-22T15:05:44Z",
+  "message": "it didn't help: still firing: HighErrorRate; everything is as it was before",
+  "phase": "RolledBack"
+ }
+}
