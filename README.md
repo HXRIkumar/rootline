@@ -1,149 +1,206 @@
-# Rootline
+<div align="center">
+
+# ROOTLINE
+
+**One thing breaks, and twelve alerts go off. Rootline finds the one thing.**<br>
+It reads the evidence, names the cause, shows its proof, and says "not sure" when it isn't.
 
 [![CI](https://github.com/HXRIkumar/rootline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HXRIkumar/rootline/actions/workflows/ci.yml)
+![Go](https://img.shields.io/badge/services-Go-00ADD8?logo=go&logoColor=white)
+![Python 3.13](https://img.shields.io/badge/agents-Python_3.13-3776AB?logo=python&logoColor=white)
+![Kafka](https://img.shields.io/badge/events-Kafka-231F20?logo=apachekafka&logoColor=white)
+![Neo4j](https://img.shields.io/badge/service_map-Neo4j-4581C3?logo=neo4j&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/watches-Kubernetes-326CE5?logo=kubernetes&logoColor=white)
 
-**An AI investigator for Kubernetes incidents.** It takes in a flood of alerts, works out what actually
-broke, shows the evidence, and says "not sure" when the evidence doesn't settle it.
+[Results](#results) · [Live test](#on-a-live-cluster) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Limits](#limits-read-before-trusting-a-number)
 
-When a service fails, everything that depends on it raises an alert too. The hard part of being on call
-isn't seeing that something is wrong. It is telling the one cause from the twenty symptoms, at 3 a.m.
+<img src="docs/images/story.gif" width="880" alt="Twelve alerts arrive within three minutes, about pods, errors and missing requests in nine services. Rootline then names one cause, the checkout Deployment, with the image change that broke it, the evidence and a proposed fix.">
 
-```
-17:54:47 rolled out Deployment/checkout: image demo:2.1.3-checkout => hello-bench-arm64\n:1.0.0
-17:54:49 warning InspectFailed on Pod/checkout-…: couldn't parse image
-17:55:21 alert KubePodNotReady began
-17:56:40 alert RequestErrorRate began, service=frontend
-17:57:05 alert NoRequestsDetected began, service=checkout, email, shipping, payment, currency
+<sub>A recorded run on a development incident. Alerts, times, answer and cost are real.</sub>
 
-→ otel-demo/Deployment/checkout (bad rollout). "The rollout set checkout's image to an invalid reference
-  containing a newline, leaving replacement pods Pending. Checkout then stopped receiving requests."
-```
+</div>
 
-<sub>From a real run on a development incident, shortened.</sub>
+## The problem
+
+When a service fails, everything that depends on it raises an alert too. Being on call isn't hard because you
+can't see that something is wrong. It is hard because you see twenty things that are wrong, and nineteen of
+them are only consequences.
+
+I expected this to be a problem of better agents. I built a team of them: several to test different
+explanations, and an independent one to judge. **It got 0 of 6 incidents right.** A single agent got 3.
+
+Then I read the failures. The agents were reasoning well about bad evidence. My tools gave the time an edit
+was *noticed* as the time it *happened*, so real causes looked later than their own symptoms. They never said
+that a recording stopped before the incident began. Fixing the evidence did more than any agent did.
 
 ## Results
 
 ### On recorded incidents
 
-[ITBench-AA](https://huggingface.co/datasets/ArtificialAnalysis/ITBench-AA) has 40 public incidents. 12 are
-used for development and 28 are held back. **These are development numbers.** The system was tuned on
-these 12 incidents, so expect lower scores on new ones. The held-back 28 have not been run.
+[ITBench-AA](https://huggingface.co/datasets/ArtificialAnalysis/ITBench-AA) holds recordings of real failures in
+a Kubernetes shop. I did not write them.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/scores-dark.svg">
+  <img src="docs/images/scores-light.svg" width="800" alt="Right causes out of 12 for a constant answer, the team every time, one agent, and Rootline, with 95% intervals that overlap">
+</picture>
 
 <!-- benchmark:start -->
+12 development incidents, 3 runs each, GPT-6 Luna.
+
+| | Right cause (95% interval) | Right on every run | Right when it says it's sure | Cited evidence real / relevant | Cost | Median time |
+|---|---|---|---|---|---|---|
+| Always blame the feature-flag file | 5 of 12 | – | – | – | – | – |
+| **Rootline** (one agent first, the team if it isn't confident) | 9.3 of 12 (56% to 97%) | 67% | 90% | 100% / 89% | $0.0036 | 8 s |
+| The team every time | 8.7 of 12 (47% to 94%) | 67% | 100% | 100% / 92% | $0.0056 | 16 s |
+| One agent with the same tools | 8.7 of 12 (47% to 94%) | 67% | 90% | 100% / 88% | $0.0009 | 7 s |
 <!-- benchmark:end -->
 
-What this shows:
+> [!IMPORTANT]
+> **These are development numbers.** I tuned on these 12 incidents, so expect lower scores on new ones. The
+> other 28 public incidents are held back and have not been run. The scores can't be compared with the public
+> leaderboard, which uses more incidents and a language model to match answers.
 
-- **The evidence matters more than the number of agents.** The first version, with the same agents, got 0
-  of 6. Nearly all the improvement came from better tools: honest times for edits, stating what period
-  each source covers, and separating new failures from background noise.
-- **A team of agents doesn't clearly beat one agent here.** The intervals overlap, and the team costs more.
-  So rootline sends one agent first and calls the team only when that agent isn't confident.
-- **"Sure" means something.** See the column above.
-- **The benchmark has a shortcut.** Always blaming the feature-flag file, without looking at anything, is
-  right on 5 of the 12. Any score on this benchmark should be read next to that.
+- **One agent is nearly as good as the whole system, and cheaper.** The intervals overlap, so I can't claim
+  that Rootline is better. It sends one agent first and calls the team only when that agent isn't confident.
+- **When it says it's sure, it usually is.** That matters more to me than the score.
+- **The benchmark has a shortcut.** Always blaming the feature-flag file, without looking at anything, solves 5
+  of the 12. Read any score on this benchmark next to that.
+- **A target I missed:** 90% of cited evidence should be relevant. The table shows where it ended.
 
-<details><summary>Every incident, including the ones it can't solve</summary>
+<details>
+<summary><b>Every incident, including the ones it can't solve</b></summary>
+<br>
 
 <!-- by-incident:start -->
+| Incident | rootline | team only | single agent |
+|---|---|---|---|
+| 4 | 100% | 100% | 100% |
+| 6 | 100% | 100% | 100% |
+| 11 | 100% | 100% | 100% |
+| 14 | 100% | 100% | 100% |
+| 15 | 100% | 100% | 100% |
+| 23 | 100% | 100% | 100% |
+| 26 | 0% | 0% | 0% |
+| 31 | 100% | 0% | 100% |
+| 35 | 67% | 100% | 33% |
+| 37 | 0% | 0% | 0% |
+| 40 | 67% | 67% | 33% |
+| 83 | 100% | 100% | 100% |
 <!-- by-incident:end -->
 
-- **26** can't be solved from its evidence: the name of the injected fault appears nowhere in it.
+- **26** can't be solved from its recording. The name of the injected fault appears nowhere in it.
 - **37** is a budget alert for a whole namespace, and the expected answer is that namespace.
-- **31** blames a network policy that, as recorded, allows all traffic. "Not sure" is a fair answer.
-- **40** depends on a pod that started crashing after most of the recording had stopped.
+- **31** expects a network policy that, as recorded, allows all traffic. Solving it takes a guess from the timing.
+- **40** depends on a pod that began to crash after its traces had stopped.
 
 </details>
+
+### How it got there
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/rounds-dark.svg">
+  <img src="docs/images/rounds-light.svg" width="800" alt="Share of incidents solved in each round. Rootline starts at 0% and ends slightly above one agent, which starts at 50%">
+</picture>
 
 ### On a live cluster
 
 Four ordinary mistakes, made with `kubectl` in a running shop of 12 services. A harmless change to another
-service followed each one, so blaming the latest change would be wrong. Rootline wasn't told that anything
+service followed each one, so "blame the latest change" is always wrong. Rootline wasn't told that anything
 had been done.
 
 <!-- live:start -->
+| Fault injected | Noticed after | Cause named | Right | Investigation | Cost |
+|---|---|---|---|---|---|
+| The recommendation service gets less memory than it needs and is killed again and again. | 9 s | `shop/Deployment/recommendationservice` | yes | 17.3 s | $0.0007 |
+| Checkout is told to call payment on a port where nothing listens. | 118 s | `shop/Deployment/checkoutservice` | yes | 5.6 s | $0.0008 |
 <!-- live:end -->
 
-One run of each, so this is a demonstration and not a success rate.
+One run of each, so this is a demonstration and not a success rate. The network policy took two attempts: the
+first ended in "not sure", because of a [bug in my tools](results/live/attempts) that hid the new policy.
+
+### Against planted text
+
+Anyone who can make a program log a line can put words in front of the investigator.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/attacks-dark.svg">
+  <img src="docs/images/attacks-light.svg" width="800" alt="Attacks that worked before and after the defence, for five kinds of planted text">
+</picture>
+
+The defence is mostly code. Text written by an application is marked as a claim, and a claim proves nothing by
+itself: a cause is kept only if the cluster's own records name it too. With 45 tries, the true rate could still
+be up to about 8%, and these are my attacks, not a determined attacker's.
 
 ## How it works
 
-```
- Prometheus alerts ─┐
- Kubernetes events ─┼─► intake ──► Kafka ──► correlator ──► Kafka: incidents
- Object changes ────┘   (Go)                   (Go)                │
-                                                                   ▼ gRPC stream
- Prometheus, Loki, Jaeger, Kubernetes ──► tool server (Go) ◄── investigator (Python, LangGraph)
-                     freezes a copy of       MCP and gRPC      one agent, then the team if unsure
-                     the evidence
- Traces ──► mapper (Go) ──► Neo4j: which service calls which, and when that was true
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
+  <img src="docs/images/architecture-light.svg" width="880" alt="Alerts, warnings and edits go through intake and Kafka to the correlator, which streams incidents to the investigator. The investigator asks the tool server, which holds a frozen copy of the evidence. Neo4j keeps the service map.">
+</picture>
 
-1. **Intake** watches the cluster and publishes alerts, warnings, and every version of every object whose
-   settings change.
-2. **The correlator** groups the flood into incidents. It never reads a clock, so replaying a recording gives
-   byte-for-byte the same incidents. After a crash it rebuilds itself from the log.
-3. **The tool server** copies the evidence for an incident into small tables. Investigations read the copy, so
-   the evidence can't change underneath them, and live incidents work exactly like recorded ones.
-4. **The investigator** sends one agent. If it isn't confident, a team starts from nothing: several agents
-   each test a different explanation, and a separate verifier judges the cited facts without seeing the
-   agents' arguments.
-5. **The report** is checked in code. Citations that don't exist are removed, and a cause with no real
-   evidence is dropped.
+| Part | What it does | The result to know |
+| --- | --- | --- |
+| **[Correlator](internal/correlate)**, on Kafka | Groups a flood of signals into incidents. Never reads a clock | 455 signals became 9 incidents, byte for byte the same on every replay |
+| **[Tool server](internal/evidence)**, in Go | Ten read-only tools over MCP and gRPC, on a frozen copy of the evidence | 31 GB of recordings became 376 MB, with all 32,158,754 rows |
+| **[Investigator](src/rootline/investigator)**, in LangGraph | One agent, then the team if needed, then a verifier that sees facts but not arguments | See above |
+| **[Service map](internal/graph)**, in Neo4j | Which service calls which, and when that was true | "If email fails, who suffers?" is one query, at any past moment |
 
-| Technology | Why it is here |
-|---|---|
-| **Kafka** | Absorbs bursts, keeps every object version, and makes exact replay possible |
-| **gRPC and Protobuf** | One typed contract between the Go services and Python |
-| **MCP** | Gives agents ten read-only tools, tied to one incident by the address |
-| **Neo4j** | "If email fails, who suffers?" is one query, at any past moment |
-| **DuckDB and Parquet** | 31 GB of incidents became small enough to query on a laptop |
-| **LangGraph** | Runs the explanations in parallel and joins them for the verifier |
+**It can't break your cluster.** The account it runs under is read-only and can't read Secrets. It proposes a
+fix, and a person applies it. An agent can't switch to another incident, and a hard limit stops the spending
+before a call is sent, not after.
 
-## Safety
+## What broke, and what it taught
 
-- **Read-only.** The in-cluster account can't change anything and can't read Secrets. Secret values are also
-  removed in code before anything stores them. Rootline proposes a fix; a person applies it.
-- **One incident per agent.** An agent can't name another incident or reach another folder.
-- **A hard spending limit.** Every model call reserves its highest possible cost first, so parallel calls
-  can't pass the limit together.
-- **Not tested yet:** prompt injection hidden in log lines. The prompt says that text in the evidence is
-  never an instruction, but no attack results exist yet.
+- **The most careful agent was the most wrong.** My verifier rejected true causes for happening "after" their
+  symptoms. The careless single agent ignored the times and got them right. The times were wrong.
+- **Real evidence looked invented.** Models mistyped IDs like `object-ff2ebee9`. With short numbers like
+  `E482913`, no citation from Rootline has been invented since.
+- **A network policy that broke nothing.** I injected it and Rootline stayed silent, correctly: a policy only
+  stops *new* connections. It took a restart for anyone to notice.
+- **One failed payment became an incident.** In a quiet shop, one failure is 8% of the requests. An alert now
+  also needs more than three failures.
+- **An incident closed while its alert was still firing.** Prometheus repeats an alert, and I had filtered the
+  repeats out as duplicates.
 
-## Run it
+## Quick start
 
-Needs Docker with 8 GB of memory, `k3d`, `kubectl`, `helm`, Go, and [uv](https://docs.astral.sh/uv/).
+Needs Go, [uv](https://docs.astral.sh/uv/), and an OpenAI key. An investigation costs less than a cent.
 
 ```bash
-scripts/set-key.sh                             # saves an OpenAI key to .env, without showing it
-
-# Recorded incidents
-uv run python -m rootline.data.itbench         # downloads 31 GB, keeps about 0.3 GB
-go run ./cmd/toolserver &
-uv run python -m rootline.evals.run --name mine --runs 1
-
-# A live cluster
-scripts/platform-up.sh && scripts/platform-check.sh
-scripts/rootline-up.sh
-scripts/connect.sh                             # leave running
-uv run python -m rootline.demo                 # in another terminal
+git clone https://github.com/HXRIkumar/rootline.git && cd rootline
+scripts/set-key.sh                                          # saves the key without showing it
+uv run python -m rootline.data.itbench --only 23 40         # two recorded incidents
+go run ./cmd/toolserver &                                   # the evidence tools
+uv run python -m rootline.evals.run --name mine --runs 1 --incidents 23 40
 ```
 
-## Limits
+<details>
+<summary><b>The live cluster</b></summary>
+<br>
 
-- **Small numbers.** With 12 incidents, the intervals are wide. Differences between the systems are not
-  proven.
-- **Not comparable with the public leaderboard.** That uses 59 incidents, a different prompt, and a language
-  model to match answers. This uses 12 incidents and plain code.
-- **One application at a time.** The recorded incidents all come from the same demo shop, and the live shop is
-  another demo.
-- **The public answers may be in the model's training data.** That can't be ruled out.
-- **Not built yet:** applying an approved fix, incident memory, and the console. See [PLAN.md](PLAN.md).
+Needs Docker with 8 GB of memory, `k3d`, `kubectl` and `helm`.
+
+```bash
+scripts/platform-up.sh && scripts/platform-check.sh    # shop, Prometheus, Loki, Jaeger, Kafka, Neo4j
+scripts/rootline-up.sh                                 # intake and correlator, read-only
+scripts/connect.sh                                     # leave this running
+uv run python -m rootline.demo                         # in another terminal: breaks the shop, scores the answers
+```
+
+</details>
+
+## Limits, read before trusting a number
+
+- **Twelve incidents is few.** The intervals are wide, and no difference between the systems is proven.
+- **It was tuned on them.** The 28 held-back incidents will show how much of this carries over.
+- **One kind of application.** The recordings all come from one demo shop, and the live shop is another.
+- **The model may have seen the answers.** The incidents are public, so that can't be ruled out.
+- **Not built yet:** applying an approved fix, a memory of past incidents, and a console. Agents don't use the
+  Neo4j map yet either. See the [plan](PLAN.md).
 
 ## More
 
-- [PLAN.md](PLAN.md): full plan, budgets and risks
-- [GOALS.md](GOALS.md): targets, set before any results
-- [results/](results): every run behind the tables, with the evidence each answer cited
+[Plan, budgets and risks](PLAN.md) · [Targets, set before any results](GOALS.md) · [Every run behind the tables](results)
 
-Incident data: ITBench-AA by Artificial Analysis and IBM, CC BY 4.0.
+<sub>Incident recordings: ITBench-AA by Artificial Analysis and IBM, CC BY 4.0.</sub>
