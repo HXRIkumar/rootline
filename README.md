@@ -117,8 +117,9 @@ had been done.
 | Checkout is told to call payment on a port where nothing listens. | 118 s | `shop/Deployment/checkoutservice` | yes | 5.6 s | $0.0008 |
 <!-- live:end -->
 
-One run of each, so this is a demonstration and not a success rate. The network policy took two attempts: the
-first ended in "not sure", because of a [bug in my tools](results/live/attempts) that hid the new policy.
+One run of each, so this is a demonstration and not a success rate. **Two of the four needed a second attempt**
+after I fixed my own code: a [bug hid the new policy](results/live/attempts), so the first answer was "not
+sure", and once Jaeger answered too slowly and the investigation stopped.
 
 ### Against planted text
 
@@ -159,6 +160,8 @@ before a call is sent, not after.
   `E482913`, no citation from Rootline has been invented since.
 - **A network policy that broke nothing.** I injected it and Rootline stayed silent, correctly: a policy only
   stops *new* connections. It took a restart for anyone to notice.
+- **One slow system stopped a whole investigation.** Monitoring is often part of the outage. Rootline now goes
+  on with what it has, and tells the agents what is missing.
 - **One failed payment became an incident.** In a quiet shop, one failure is 8% of the requests. An alert now
   also needs more than three failures.
 - **An incident closed while its alert was still firing.** Prometheus repeats an alert, and I had filtered the
