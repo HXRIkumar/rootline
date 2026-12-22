@@ -22,9 +22,7 @@ class Cause(BaseModel):
     fault_type: FaultType
     explanation: str = Field(description="How this object caused the symptoms, in two sentences")
     started: str = Field(description="When it began, HH:MM:SS, or empty if unknown")
-    evidence: list[str] = Field(
-        description="IDs of the facts that support this, such as log-1a2b3c4d"
-    )
+    evidence: list[str] = Field(description="IDs of the facts that support this, such as E482913")
     confidence: float = Field(description="Chance that this is the true cause, 0 to 1")
 
 
