@@ -11,6 +11,7 @@ import (
 
 	pb "github.com/HXRIkumar/rootline/gen/rootline/v1"
 	"github.com/HXRIkumar/rootline/internal/correlate"
+	"github.com/HXRIkumar/rootline/internal/kube"
 )
 
 // Signals turns a saved incident back into the stream of alerts, warnings and changes that a live
@@ -58,7 +59,7 @@ func (s *Store) Signals(ctx context.Context, name string) ([]*pb.Signal, error) 
 			namespace, object = parts[0], parts[1]
 		}
 		out = append(out, &pb.Signal{At: timestamppb.New(e.at.UTC()), Kind: pb.SignalKind_SIGNAL_KIND_CHANGE, Severity: "info",
-			Namespace: namespace, Object: object, Title: strings.Fields(e.text)[0], Detail: clip(e.text, 500)})
+			Namespace: namespace, Object: object, Title: strings.Fields(e.text)[0], Detail: kube.Clip(e.text, 500)})
 	}
 	for _, sig := range out {
 		sig.Id = correlate.SignalID(sig)

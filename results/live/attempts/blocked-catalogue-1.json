@@ -1,0 +1,26 @@
+{
+ "fault": "blocked-catalogue",
+ "what": "A network policy closes off the product catalogue, and a routine restart of the frontend sets it off.",
+ "detected": true,
+ "detected_after": 11,
+ "incident": "inc-e43ebe3966e48a87",
+ "investigated_at": "2026-12-22T00:59:48+00:00",
+ "signals": 14,
+ "freeze_seconds": 4.5,
+ "seconds": 71.7,
+ "waited": 0.0,
+ "usd": 0.017568,
+ "report": {
+  "incident": "inc-e43ebe3966e48a87",
+  "sure": false,
+  "causes": [],
+  "not_causes": "The productcatalogservice pod is the strongest candidate for where the failure surfaced, not an established cause: frontend and recommendationservice calls failed connecting to the same endpoint [E688345] [E580855], but the pod was recorded ready with no restarts [E292757]. The recommendationservice rollout coincided with onset, but the evidence does not show that it caused productcatalogservice to refuse connections [E897652].",
+  "proposed_fix": "No cause is established, so avoid a speculative configuration change. Verify the productcatalogservice endpoint and its serving pod, then restore that endpoint if it is unhealthy.",
+  "escalated": true,
+  "invented_evidence": [],
+  "unproven": []
+ },
+ "facts": {},
+ "right": false,
+ "precision": 0.0
+}

@@ -104,6 +104,24 @@ func TestAFloodIsNotRepublishedSignalBySignal(t *testing.T) {
 	}
 }
 
+func TestAnAlertThatKeepsFiringKeepsItsIncidentOpen(t *testing.T) {
+	var c Correlator
+	firing := signal(alert, 0, "shop", "Errors")
+	c.Add(firing)
+	for minute := 1; minute <= 30; minute++ {
+		if got := c.Add(&pb.Signal{At: timestamppb.New(start.Add(time.Duration(minute) * time.Minute))}); len(got) != 0 {
+			t.Fatalf("closed after %d minutes while the alert was still firing", minute)
+		}
+		if got := c.Add(firing); len(got) != 0 {
+			t.Fatal("a repeat was published as news")
+		}
+	}
+	got := c.Add(&pb.Signal{At: timestamppb.New(start.Add(30*time.Minute + Quiet + time.Minute))})
+	if len(got) != 1 || !got[0].GetClosed() || got[0].GetSignals() != 1 {
+		t.Errorf("after the alert stopped: %v", got)
+	}
+}
+
 func TestATickClosesAQuietIncident(t *testing.T) {
 	var c Correlator
 	c.Add(signal(alert, 0, "shop", "Errors"))

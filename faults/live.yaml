@@ -1,0 +1,53 @@
+# Faults for the live test. Each is an ordinary mistake made with kubectl, not a labelled experiment.
+# "decoy" is a harmless change to something else, made a few seconds after the fault, so blaming the
+# latest change is the wrong answer. "answer" uses the same format as the benchmark.
+- name: wrong-payment-address
+  what: Checkout is told to call payment on a port where nothing listens.
+  inject: [set env deployment/checkoutservice PAYMENT_SERVICE_ADDR=paymentservice:59999]
+  decoy: [set env deployment/adservice LOG_LEVEL=info]
+  restore:
+    - set env deployment/checkoutservice PAYMENT_SERVICE_ADDR=paymentservice:50051
+    - set env deployment/adservice LOG_LEVEL-
+  answer:
+    groups: [{id: cause, kind: Deployment, namespace: shop, name: checkoutservice, filter: ['checkoutservice-.*'], root_cause: true}]
+
+- name: blocked-catalogue
+  # A policy only stops new connections, so by itself this breaks nothing until something reconnects.
+  what: A network policy closes off the product catalogue, and a routine restart of the frontend sets it off.
+  inject:
+    - |
+      apply -f - <<
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: {name: catalogue-hardening, namespace: shop}
+      spec:
+        podSelector: {matchLabels: {app: productcatalogservice}}
+        policyTypes: [Ingress]
+        ingress: []
+    - rollout restart deployment/frontend deployment/recommendationservice
+  decoy: [set env deployment/shippingservice LOG_LEVEL=info]
+  restore:
+    - delete networkpolicy catalogue-hardening
+    - set env deployment/shippingservice LOG_LEVEL-
+  answer:
+    groups: [{id: cause, kind: NetworkPolicy, namespace: shop, name: catalogue-hardening, root_cause: true}]
+
+- name: memory-limit
+  what: The recommendation service gets less memory than it needs and is killed again and again.
+  inject: [set resources deployment/recommendationservice --requests=memory=20Mi --limits=memory=30Mi]
+  decoy: [set env deployment/emailservice LOG_LEVEL=info]
+  restore:
+    - set resources deployment/recommendationservice --requests=memory=220Mi --limits=memory=450Mi
+    - set env deployment/emailservice LOG_LEVEL-
+  answer:
+    groups: [{id: cause, kind: Deployment, namespace: shop, name: recommendationservice, filter: ['recommendationservice-.*'], root_cause: true}]
+
+- name: currency-scaled-to-zero
+  what: Somebody scales the currency service down to nothing.
+  inject: [scale deployment/currencyservice --replicas=0]
+  decoy: [set env deployment/adservice LOG_LEVEL=info]
+  restore:
+    - scale deployment/currencyservice --replicas=1
+    - set env deployment/adservice LOG_LEVEL-
+  answer:
+    groups: [{id: cause, kind: Deployment, namespace: shop, name: currencyservice, filter: ['currencyservice-.*'], root_cause: true}]

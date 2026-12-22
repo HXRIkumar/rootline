@@ -1,10 +1,44 @@
-# Prometheus with only what the investigator reads. Alerts go to Kafka through a webhook later.
+# Prometheus with only what rootline reads. Alerts go straight to rootline's intake, which speaks
+# Alertmanager's API.
 server:
   retention: 6h
+  global: {scrape_interval: 15s, scrape_timeout: 10s, evaluation_interval: 15s}
   persistentVolume: {enabled: false}
   resources: {requests: {cpu: 50m, memory: 200Mi}, limits: {memory: 700Mi}}
+  alertmanagers:
+    - static_configs: [{targets: ["intake.rootline:8080"]}]
 alertmanager: {enabled: false}
 prometheus-pushgateway: {enabled: false}
 prometheus-node-exporter: {enabled: false}
 kube-state-metrics:
   resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}
+
+serverFiles:
+  alerting_rules.yml:
+    groups:
+      - name: shop   # Jaeger traces itself too, and answering rootline's questions can make it slow
+        rules:
+          - alert: HighErrorRate
+            expr: |
+              sum by (service_name) (rate(traces_span_metrics_calls_total{status_code="STATUS_CODE_ERROR", service_name!="jaeger"}[1m]))
+                / sum by (service_name) (rate(traces_span_metrics_calls_total[1m])) > 0.05
+              and sum by (service_name) (increase(traces_span_metrics_calls_total{status_code="STATUS_CODE_ERROR", service_name!="jaeger"}[1m])) > 3
+            for: 30s
+            labels: {severity: critical, namespace: shop}
+            annotations: {description: "{{ $value | humanizePercentage }} of requests in {{ $labels.service_name }} fail"}
+          - alert: SlowRequests
+            expr: |
+              histogram_quantile(0.95, sum by (service_name, le) (
+                rate(traces_span_metrics_duration_milliseconds_bucket{span_kind="SPAN_KIND_SERVER", service_name!="jaeger"}[1m]))) > 5000
+            for: 30s
+            labels: {severity: warning, namespace: shop}
+            annotations: {description: "95% of requests in {{ $labels.service_name }} take up to {{ $value | humanize }} ms"}
+          - alert: PodNotReady
+            expr: max by (namespace, pod) (kube_pod_status_ready{condition="false", namespace="shop"}) == 1
+            for: 45s
+            labels: {severity: warning}
+            annotations: {description: "Pod {{ $labels.pod }} has not been ready for 45 seconds"}
+          - alert: PodRestarting
+            expr: max by (namespace, pod) (increase(kube_pod_container_status_restarts_total{namespace="shop"}[3m])) > 1
+            labels: {severity: warning}
+            annotations: {description: "Pod {{ $labels.pod }} keeps restarting"}

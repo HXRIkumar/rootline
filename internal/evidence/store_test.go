@@ -159,6 +159,25 @@ func TestChangesShowEditsAndRollouts(t *testing.T) {
 	}
 }
 
+func TestObjectsMadeAnewOrDeletedAreChanges(t *testing.T) {
+	s, ctx := evidencetest.Build(t), context.Background()
+	for name, run := range map[string]func() (Result, error){
+		"changes":  func() (Result, error) { return s.Changes(ctx, "inc-1", "") },
+		"timeline": func() (Result, error) { return s.Timeline(ctx, "inc-1") },
+	} {
+		r, err := run()
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The same settings under the same name as before, but a new object all the same.
+		for _, want := range []string{"created shop/NetworkPolicy/deny at 01-01 10:04:30", "deleted shop/Service/gone at 01-01 10:03:30"} {
+			if !strings.Contains(all(r), want) {
+				t.Errorf("%s: missing %q in:\n%s", name, want, all(r))
+			}
+		}
+	}
+}
+
 func TestSecretValuesAreNeverReturned(t *testing.T) {
 	r, err := evidencetest.Build(t).Object(context.Background(), "inc-1", "Secret", "shop", "db")
 	first(t, r, err, "password: (hidden)")

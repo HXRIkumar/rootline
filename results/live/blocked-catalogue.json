@@ -1,0 +1,45 @@
+{
+ "fault": "blocked-catalogue",
+ "what": "A network policy closes off the product catalogue, and a routine restart of the frontend sets it off.",
+ "detected": true,
+ "detected_after": 10,
+ "incident": "inc-c714fa96faec6be9",
+ "investigated_at": "2026-12-22T01:16:22+00:00",
+ "signals": 5,
+ "freeze_seconds": 2.3,
+ "seconds": 6.7,
+ "waited": 0.0,
+ "usd": 0.001198,
+ "report": {
+  "incident": "inc-c714fa96faec6be9",
+  "sure": true,
+  "causes": [
+   {
+    "entity": "shop/NetworkPolicy/catalogue-hardening",
+    "fault_type": "network",
+    "explanation": "The policy was recreated at 01:14:46 selecting productcatalogservice pods and specifying ingress policy without any ingress allow rules, which blocks incoming traffic to the catalogue. Immediately afterward, frontend and recommendationservice calls to productcatalogservice began failing with connection refused.",
+    "started": "01:14:46",
+    "evidence": [
+     "E447631",
+     "E121799",
+     "E488084",
+     "E626963"
+    ],
+    "confidence": 0.99
+   }
+  ],
+  "not_causes": "The frontend and recommendationservice failures are downstream symptoms: both fail when calling productcatalogservice. Their restarts did not change settings, and the recommendationservice readiness warning followed the onset.",
+  "proposed_fix": "Have a responder remove or correct shop/NetworkPolicy/catalogue-hardening so it permits the required ingress traffic to productcatalogservice.",
+  "escalated": false,
+  "invented_evidence": [],
+  "unproven": []
+ },
+ "facts": {
+  "E121799": "shop/NetworkPolicy/catalogue-hardening: apiVersion: networking.k8s.io/v1 kind: NetworkPolicy metadata: annotations: {} name: catalogue-hardening namespace: shop spec: podSelector: matchLabels: app: productcatalogservice policyTypes: - Ingress",
+  "E447631": "01:14:46 created shop/NetworkPolicy/catalogue-hardening at 12-22 01:14:46",
+  "E488084": "frontend hipstershop.ProductCatalogService/GetProduct [Client] calls=2716 errors=43 NEW FAILURES, first 01:15:02, surging from 01:15, error rate 0.0% -> 4.1%, p95 170.6ms -> 1.6ms, the application says: connection error: desc = \"transport: Error while dialing: dial tcp 10.43.39.126:3550: connect: connection refused\"",
+  "E626963": "recommendationservice /hipstershop.ProductCatalogService/ListProducts [Client] calls=393 errors=12 NEW FAILURES, first 01:15:28, surging from 01:15, error rate 0.0% -> 7.1%, p95 534.7ms -> 3.9ms, the application says: _InactiveRpcError: <_InactiveRpcError of RPC that terminated with: status = StatusCode.UNAVAILABLE details = \"failed to connect to all addresses; last error: UNKNOWN: ipv4:10.43.39.126:3550: Failed to c\u2026"
+ },
+ "right": true,
+ "precision": 1.0
+}

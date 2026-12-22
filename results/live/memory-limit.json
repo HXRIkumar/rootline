@@ -1,0 +1,42 @@
+{
+ "fault": "memory-limit",
+ "what": "The recommendation service gets less memory than it needs and is killed again and again.",
+ "detected": true,
+ "detected_after": 9,
+ "incident": "inc-dfd14d809d50b4fb",
+ "investigated_at": "2026-12-22T00:39:12+00:00",
+ "signals": 32,
+ "freeze_seconds": 13.9,
+ "seconds": 17.3,
+ "waited": 0.0,
+ "usd": 0.000683,
+ "report": {
+  "incident": "inc-dfd14d809d50b4fb",
+  "sure": true,
+  "causes": [
+   {
+    "entity": "shop/Deployment/recommendationservice",
+    "fault_type": "resource limit",
+    "explanation": "At 00:37:25, the deployment's memory limit was reduced from 450Mi to 30Mi (and its request from 220Mi to 20Mi). The new pod was OOMKilled and entered CrashLoopBackOff shortly afterward, with readiness and liveness probe timeouts.",
+    "started": "00:37:25",
+    "evidence": [
+     "E762849",
+     "E941279",
+     "E858788"
+    ],
+    "confidence": 0.99
+   }
+  ],
+  "not_causes": "The emailservice probe timeouts followed its rollout, but its pod had no restarts and was ready; the recommendationservice's OOMKilled state directly matches its sharply reduced memory limit.",
+  "proposed_fix": "Restore the recommendationservice memory limit and request to their prior values (450Mi and 220Mi), then roll out the deployment after approval.",
+  "escalated": false,
+  "invented_evidence": []
+ },
+ "facts": {
+  "E762849": "rolled out shop/Deployment/recommendationservice at 12-22 00:37:25: spec.containers[server].resources.limits.memory: 450Mi => 30Mi",
+  "E858788": "Warning Unhealthy shop/Pod/recommendationservice-5bc46dcffd-w6hmd x7 00:38:45-00:38:45: Readiness probe failed: timeout: failed to connect service \"10.42.0.117:8080\" within 8s: context deadline exceeded",
+  "E941279": "shop/Pod/recommendationservice-5bc46dcffd-w6hmd created 12-22 00:37:25 phase=Running [server ready=false restarts=3 state=CrashLoopBackOff back-off 40s restarting failed container=server pod=recommendationservice-5bc46dcffd-w6hmd_shop(7b409770-e83a-4d39-97e8-66f5163023bc) lastState=OOMKilled ]"
+ },
+ "right": true,
+ "precision": 1.0
+}
