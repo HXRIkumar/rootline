@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package rootline.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/HXRIkumar/rootline/gen/rootline/v1;rootlinev1";
+
+// Something that may matter to an incident. Travels on the Kafka topic "rootline.signals".
+message Signal {
+  string id = 1; // depends only on the content, so a repeated delivery is recognised
+  google.protobuf.Timestamp at = 2; // when it happened, not when it was received
+  SignalKind kind = 3;
+  string severity = 4; // "critical", "warning" or "info"
+  string namespace = 5;
+  string object = 6; // "Kind/name"
+  string service = 7;
+  string title = 8; // alert name or event reason
+  string detail = 9;
+}
+
+enum SignalKind {
+  SIGNAL_KIND_UNSPECIFIED = 0;
+  SIGNAL_KIND_ALERT = 1;
+  SIGNAL_KIND_EVENT = 2;
+  SIGNAL_KIND_CHANGE = 3;
+}
+
+// One recorded version of a Kubernetes object, on the topic "rootline.objects". Keeping every version
+// is what lets an investigation see what changed.
+message ObjectVersion {
+  google.protobuf.Timestamp at = 1;
+  string kind = 2;
+  string namespace = 3;
+  string name = 4;
+  string body = 5; // JSON
+  bool deleted = 6;
+}
+
+// Signals that belong together. Published on "rootline.incidents" each time it grows or closes.
+message Incident {
+  string id = 1;
+  google.protobuf.Timestamp opened = 2;
+  google.protobuf.Timestamp updated = 3;
+  bool closed = 4;
+  int32 revision = 5;
+  repeated string namespaces = 6;
+  repeated string services = 7;
+  repeated Group groups = 8;
+  int32 signals = 9; // every signal received, including repeats
+
+  // Repeats of one signal, kept once.
+  message Group {
+    Signal first = 1;
+    google.protobuf.Timestamp last = 2;
+    int32 count = 3;
+  }
+}
