@@ -154,12 +154,34 @@ func (c Cluster) objects(ctx context.Context, namespaces []string, now time.Time
 	}
 	var out [][]driver.Value
 	for _, v := range history {
-		if contains(namespaces, v.GetNamespace()) && !v.GetDeleted() {
-			out = append(out, []driver.Value{v.GetAt().AsTime(), v.GetKind(), v.GetNamespace(), v.GetName(), v.GetBody()})
+		if !contains(namespaces, v.GetNamespace()) {
+			continue
 		}
+		body := v.GetBody()
+		if v.GetDeleted() {
+			if body, err = markDeleted(body, v.GetAt().AsTime()); err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, []driver.Value{v.GetAt().AsTime(), v.GetKind(), v.GetNamespace(), v.GetName(), body})
 	}
 	current, err := c.current(ctx, namespaces, now)
 	return append(out, current...), err
+}
+
+// markDeleted records the time of deletion in the object itself, where Kubernetes keeps it too.
+func markDeleted(body string, at time.Time) (string, error) {
+	var o map[string]any
+	if err := json.Unmarshal([]byte(body), &o); err != nil {
+		return "", err
+	}
+	meta, ok := o["metadata"].(map[string]any)
+	if !ok {
+		return body, nil
+	}
+	meta["deletionTimestamp"] = at.UTC().Format(time.RFC3339)
+	text, err := json.Marshal(o)
+	return string(text), err
 }
 
 func null(s string) driver.Value {

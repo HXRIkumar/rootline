@@ -17,6 +17,7 @@ type version struct {
 	ts, seen              time.Time // first and last time this version was recorded
 	kind, namespace, name string
 	body                  map[string]any
+	created, deleted      time.Time // zero if unknown, or if it still exists
 }
 
 func (v version) ref() string {
@@ -26,9 +27,9 @@ func (v version) ref() string {
 	return v.namespace + "/" + v.kind + "/" + v.name
 }
 
-func (v version) created() time.Time {
-	t, _ := time.Parse(time.RFC3339, kube.Text(v.body, "metadata", "creationTimestamp"))
-	return t
+func stamp(body map[string]any, field string) time.Time {
+	t, _ := time.Parse(time.RFC3339, kube.Text(body, "metadata", field))
+	return t.UTC()
 }
 
 // versions loads the recorded versions of matching objects, oldest first. Identical consecutive
@@ -63,6 +64,8 @@ func (in *incident) versions(ctx context.Context, where string, args ...any) ([]
 			v.body = inner // a watch event wraps the object
 		}
 		kube.Redact(v.body)
+		// Read now, because comparing two versions strips these fields.
+		v.created, v.deleted = stamp(v.body, "creationTimestamp"), stamp(v.body, "deletionTimestamp")
 		out = append(out, v)
 	}
 	return out, rows.Err()
@@ -94,7 +97,7 @@ func (s *Store) Objects(ctx context.Context, name, kind, namespace, object strin
 	var bad, good []string
 	for _, v := range latest(all) {
 		summary, unhealthy := health(v.body)
-		line := v.ref() + " created " + v.created().Format("01-02 15:04:05") + summary
+		line := v.ref() + " created " + v.created.Format("01-02 15:04:05") + summary
 		if unhealthy {
 			bad = append(bad, line)
 		} else {
@@ -217,7 +220,9 @@ func (in *incident) changes(ctx context.Context, namespace string) (edits, creat
 		if kube.Noisy[v.kind] {
 			continue
 		}
-		if i > 0 && all[i-1].ref() == v.ref() && !kube.Derived[v.kind] {
+		same := i > 0 && all[i-1].ref() == v.ref()
+		again := same && !v.created.Equal(all[i-1].created) // deleted, and made anew under the same name
+		if same && !again && !kube.Derived[v.kind] {
 			for _, d := range kube.Diff(all[i-1].body, v.body) {
 				if strings.Contains(d, kube.Restarted) {
 					continue // reported once, from the rollout below
@@ -225,6 +230,9 @@ func (in *incident) changes(ctx context.Context, namespace string) (edits, creat
 				edits = append(edits, moment{v.ts, fmt.Sprintf("edited %s between %s and %s: %s", v.ref(),
 					all[i-1].seen.Format("15:04:05"), v.ts.Format("15:04:05"), d)})
 			}
+		}
+		if !v.deleted.IsZero() && !kube.Derived[v.kind] {
+			edits = append(edits, moment{v.deleted, fmt.Sprintf("deleted %s at %s", v.ref(), v.deleted.Format("01-02 15:04:05"))})
 		}
 		if i+1 < len(all) && all[i+1].ref() == v.ref() {
 			continue
@@ -235,17 +243,17 @@ func (in *incident) changes(ctx context.Context, namespace string) (edits, creat
 				sets[key] = append(sets[key], v)
 			}
 		}
-		if !kube.Derived[v.kind] && !v.created().IsZero() {
-			created = append(created, moment{v.created(), fmt.Sprintf("created %s at %s", v.ref(), v.created().Format("01-02 15:04:05"))})
+		if !kube.Derived[v.kind] && !v.created.IsZero() {
+			created = append(created, moment{v.created, fmt.Sprintf("created %s at %s", v.ref(), v.created.Format("01-02 15:04:05"))})
 		}
 	}
 	for owner, rs := range sets {
 		if len(rs) < 2 {
 			continue
 		}
-		sort.Slice(rs, func(i, j int) bool { return rs[i].created().Before(rs[j].created()) })
+		sort.Slice(rs, func(i, j int) bool { return rs[i].created.Before(rs[j].created) })
 		before, after := rs[len(rs)-2], rs[len(rs)-1]
-		at, plain := after.created(), true
+		at, plain := after.created, true
 		for _, d := range kube.Diff(kube.Nested(before.body, "spec", "template"), kube.Nested(after.body, "spec", "template")) {
 			if strings.HasPrefix(d, kube.Restarted) {
 				continue
