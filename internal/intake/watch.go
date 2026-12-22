@@ -70,6 +70,9 @@ func watch(ctx context.Context, client dynamic.Interface, namespaces []string, o
 		}
 		factory.Start(ctx.Done())
 		for res, ok := range factory.WaitForCacheSync(ctx.Done()) {
+			if err := context.Cause(ctx); err != nil {
+				return err // the real reason, such as Kafka being away, and not that a list was cut short
+			}
 			if !ok {
 				return fmt.Errorf("could not list %s in %s", res.Resource, ns)
 			}
