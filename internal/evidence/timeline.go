@@ -3,6 +3,8 @@ package evidence
 import (
 	"context"
 	"database/sql"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -103,7 +105,11 @@ func (s *Store) Timeline(ctx context.Context, name string) (Result, error) {
 	if extra := total - maxItems; extra > 0 {
 		lines = lines[extra:]
 	}
-	lines = append(append([]string{"recorded: " + describe(coverage)}, custom...), lines...)
+	recorded := "recorded: " + describe(coverage)
+	for _, table := range slices.Sorted(maps.Keys(in.missing)) {
+		recorded += "; NOT FULLY AVAILABLE: " + table + " (" + in.missing[table] + ")"
+	}
+	lines = append(append([]string{recorded}, custom...), lines...)
 	return in.result("time", lines, total, "the earliest entries are left out"), nil
 }
 
@@ -143,6 +149,9 @@ func describe(spans []span) string {
 
 // withCoverage puts a warning first when a table ends well before the rest of the recording.
 func (in *incident) withCoverage(ctx context.Context, table string, lines []string) ([]string, error) {
+	if why, ok := in.missing[table]; ok {
+		return append([]string{"WARNING: " + table + " could not be collected in full (" + why + "). Nothing found here doesn't mean that nothing happened."}, lines...), nil
+	}
 	spans, err := in.coverage(ctx)
 	if err != nil {
 		return nil, err

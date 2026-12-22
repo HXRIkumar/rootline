@@ -10,9 +10,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
+	"sync"
 	"time"
 
 	"github.com/duckdb/duckdb-go/v2"
@@ -26,6 +28,9 @@ import (
 
 // Before is how much is copied from before the incident, to show what normal looked like.
 const Before = 10 * time.Minute
+
+// patience is how long one source gets to answer. Tests shorten it.
+var patience = 45 * time.Second
 
 // Cluster says where to find the evidence.
 type Cluster struct {
@@ -49,28 +54,45 @@ func (c Cluster) Freeze(ctx context.Context, in *pb.Incident, root string, now t
 		}
 	}
 	rows := map[string][][]driver.Value{"alerts": alerts(in, now)}
-	var err error
-	collect := func(table string, get func() ([][]driver.Value, error)) {
-		if err == nil {
-			rows[table], err = get()
-			if err != nil {
-				err = fmt.Errorf("%s: %w", table, err)
+	missing := map[string]string{}
+	var failed error
+	var mu sync.Mutex
+	var wait sync.WaitGroup
+	collect := func(table string, essential bool, get func(context.Context) ([][]driver.Value, error)) {
+		wait.Go(func() {
+			ctx, cancel := context.WithTimeout(ctx, patience)
+			defer cancel()
+			found, err := get(ctx)
+			mu.Lock()
+			defer mu.Unlock()
+			rows[table] = found
+			switch {
+			case err != nil && essential:
+				failed = errors.Join(failed, fmt.Errorf("%s: %w", table, err))
+			case err != nil:
+				slog.Warn("carrying on without part of the evidence", "missing", table, "error", err)
+				missing[table] = fmt.Sprintf("incomplete, %d rows", len(found))
 			}
-		}
+		})
 	}
-	collect("events", func() ([][]driver.Value, error) { return c.events(ctx, in.GetNamespaces(), from) })
-	collect("objects", func() ([][]driver.Value, error) { return c.objects(ctx, in.GetNamespaces(), now) })
-	collect("logs", func() ([][]driver.Value, error) { return c.logs(ctx, in.GetNamespaces(), from, now) })
-	collect("traces", func() ([][]driver.Value, error) { return c.traces(ctx, from, now) })
-	collect("metrics", func() ([][]driver.Value, error) { return c.metrics(ctx, in.GetNamespaces(), from, now) })
-	if err != nil {
-		return "", err
+	// Without the cluster's own records there is nothing to investigate. A slow monitoring system is
+	// different: it is often part of the incident, so the rest goes ahead and the gap is reported.
+	collect("events", true, func(ctx context.Context) ([][]driver.Value, error) { return c.events(ctx, in.GetNamespaces(), from) })
+	collect("objects", true, func(ctx context.Context) ([][]driver.Value, error) { return c.objects(ctx, in.GetNamespaces(), now) })
+	collect("logs", false, func(ctx context.Context) ([][]driver.Value, error) { return c.logs(ctx, in.GetNamespaces(), from, now) })
+	collect("traces", false, func(ctx context.Context) ([][]driver.Value, error) { return c.traces(ctx, from, now) })
+	collect("metrics", false, func(ctx context.Context) ([][]driver.Value, error) {
+		return c.metrics(ctx, in.GetNamespaces(), from, now)
+	})
+	wait.Wait()
+	if failed != nil {
+		return "", failed
 	}
-	return in.GetId(), save(ctx, rows, filepath.Join(root, in.GetId()))
+	return in.GetId(), save(ctx, rows, missing, filepath.Join(root, in.GetId()))
 }
 
 // save writes the tables to a temporary folder first, so a reader never sees half a copy.
-func save(ctx context.Context, rows map[string][][]driver.Value, dir string) (err error) {
+func save(ctx context.Context, rows map[string][][]driver.Value, missing map[string]string, dir string) (err error) {
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return err
 	}
@@ -110,6 +132,15 @@ func save(ctx context.Context, rows map[string][][]driver.Value, dir string) (er
 			return fmt.Errorf("%s: %w", table, err)
 		}
 		if err := exec(fmt.Sprintf("copy %s to '%s' (format parquet, codec zstd)", table, filepath.Join(tmp, table+".parquet"))); err != nil {
+			return err
+		}
+	}
+	if len(missing) > 0 {
+		text, err := json.Marshal(missing)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(tmp, evidence.MissingFile), text, 0o600); err != nil {
 			return err
 		}
 	}

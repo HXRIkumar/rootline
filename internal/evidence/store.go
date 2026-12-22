@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -63,8 +64,12 @@ type Store struct {
 	incidents map[string]*incident
 }
 
+// MissingFile lists the tables that could not be copied in full, with the reason.
+const MissingFile = "missing.json"
+
 type incident struct {
-	db *sql.DB
+	db      *sql.DB
+	missing map[string]string
 
 	mu     sync.Mutex
 	issued map[string]Item // evidence by ID, for checking citations later
@@ -152,6 +157,11 @@ func (s *Store) open(ctx context.Context, name string) (*incident, error) {
 		}
 	}
 	in := &incident{db: db, issued: map[string]Item{}}
+	if text, err := os.ReadFile(filepath.Join(dir, MissingFile)); err == nil {
+		if err := json.Unmarshal(text, &in.missing); err != nil {
+			return nil, errors.Join(err, db.Close())
+		}
+	}
 	s.incidents[name] = in
 	return in, nil
 }

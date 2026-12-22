@@ -24,7 +24,7 @@ import (
 
 const (
 	maxLogLines = 20_000
-	maxTraces   = 1_500 // per service
+	maxTraces   = 120 // per service; Jaeger needs many seconds for more on a busy cluster
 )
 
 var client = &http.Client{Timeout: 60 * time.Second}
@@ -214,7 +214,7 @@ func (c Cluster) traces(ctx context.Context, from, to time.Time) ([][]driver.Val
 			continue // no traces from this service in the period
 		}
 		if err != nil {
-			return nil, err
+			return out, fmt.Errorf("%s: %w", service, err) // with the services that did answer
 		}
 		for _, rs := range reply.Result.ResourceSpans {
 			name := flat(rs.Resource.Attributes)["service.name"]
