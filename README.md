@@ -112,6 +112,7 @@ had been done.
 <!-- live:start -->
 | Fault injected | Noticed after | Cause named | Right | Investigation | Cost |
 |---|---|---|---|---|---|
+| A network policy closes off the product catalogue, and a routine restart of the frontend sets it off. | 10 s | `shop/NetworkPolicy/catalogue-hardening` | yes | 6.7 s | $0.0012 |
 | The recommendation service gets less memory than it needs and is killed again and again. | 9 s | `shop/Deployment/recommendationservice` | yes | 17.3 s | $0.0007 |
 | Checkout is told to call payment on a port where nothing listens. | 118 s | `shop/Deployment/checkoutservice` | yes | 5.6 s | $0.0008 |
 <!-- live:end -->
