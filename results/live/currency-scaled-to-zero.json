@@ -1,0 +1,58 @@
+{
+ "fault": "currency-scaled-to-zero",
+ "what": "Somebody scales the currency service down to nothing.",
+ "detected": true,
+ "detected_after": 8,
+ "incident": "inc-fb0635b3f63f5097",
+ "investigated_at": "2026-12-22T01:37:03+00:00",
+ "signals": 7,
+ "freeze_seconds": 0.9,
+ "seconds": 4.6,
+ "waited": 0.0,
+ "usd": 0.001404,
+ "report": {
+  "incident": "inc-fb0635b3f63f5097",
+  "sure": true,
+  "causes": [
+   {
+    "entity": "shop/Deployment/currencyservice",
+    "fault_type": "configuration change",
+    "explanation": "At incident onset the currencyservice Deployment was scaled from one replica to zero, leaving no currency service to answer requests. Frontend currency lookups and checkout currency conversions then failed with connection refused errors.",
+    "started": "01:35:29",
+    "evidence": [
+     "E334212",
+     "E849195",
+     "E276855"
+    ],
+    "confidence": 0.99
+   },
+   {
+    "entity": "shop/Pod/paymentservice-69f649478c-dggn6",
+    "fault_type": "crash",
+    "explanation": "The paymentservice pod was restarting and its liveness/readiness probes timed out, while checkout calls to PaymentService/Charge failed with connection refused. This independently caused checkout order failures before the currencyservice failures began.",
+    "started": "01:35:25",
+    "evidence": [
+     "E058103",
+     "E526430",
+     "E031273"
+    ],
+    "confidence": 0.95
+   }
+  ],
+  "not_causes": "The frontend and checkoutservice errors are downstream symptoms of unavailable currencyservice and paymentservice; the failed calls trace directly to those dependencies.",
+  "proposed_fix": "Restore currencyservice to one replica and investigate why the paymentservice pod is restarting; verify both services are ready before confirming recovery.",
+  "escalated": false,
+  "invented_evidence": [],
+  "unproven": []
+ },
+ "facts": {
+  "E031273": "checkoutservice hipstershop.PaymentService/Charge [Client] calls=21 errors=3 NEW FAILURES, first 01:35:25, surging from 01:35, error rate 0.0% -> 42.9%, p95 5.2ms -> 2.7ms, the application says: connection error: desc = \"transport: Error while dialing: dial tcp 10.43.159.153:50051: connect: connection refused\"",
+  "E058103": "PodRestarting severity=warning namespace=shop pod=paymentservice-69f649478c-dggn6 active since 01:35:29, seen in 1 of 1 checks: Pod paymentservice-69f649478c-dggn6 keeps restarting",
+  "E276855": "01:36:00 failures surge: checkoutservice hipstershop.CurrencyService/Convert [Client], 4 errors, the application says: connection error: desc = \"transport: Error while dialing: dial tcp 10.43.218.220:7000: connect: connection refused\"",
+  "E334212": "edited shop/Deployment/currencyservice between 01:24:32 and 01:35:29: spec.replicas: 1 => 0",
+  "E526430": "Warning Unhealthy shop/Pod/paymentservice-69f649478c-dggn6 x12 01:35:35-01:35:35: Liveness probe failed: timeout: failed to connect service \"10.42.0.102:50051\" within 8s: context deadline exceeded",
+  "E849195": "01:36:00 failures surge: frontend hipstershop.CurrencyService/GetSupportedCurrencies [Client], 76 errors, the application says: connection error: desc = \"transport: Error while dialing: dial tcp 10.43.218.220:7000: connect: connection refused\""
+ },
+ "right": true,
+ "precision": 0.5
+}

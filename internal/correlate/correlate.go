@@ -88,6 +88,11 @@ func (c *Correlator) Add(s *pb.Signal) []*pb.Incident {
 			return true
 		})
 	}
+	if s.GetKind() == pb.SignalKind_SIGNAL_KIND_ALERT && in.seen[s.GetId()] && c.latest.After(in.pb.GetUpdated().AsTime()) {
+		// Prometheus repeats an alert for as long as it fires. A repeat isn't news, but it does mean that
+		// the trouble goes on. The time comes from the log, so replays stay exact.
+		in.pb.Updated = timestamppb.New(c.latest)
+	}
 	groups := len(in.pb.GetGroups())
 	if in.add(s) && (len(in.pb.GetGroups()) > groups || in.pb.GetSignals()&(in.pb.GetSignals()-1) == 0) {
 		in.pb.Revision++

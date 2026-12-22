@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -18,9 +19,10 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"unicode/utf8"
 
 	_ "github.com/duckdb/duckdb-go/v2" // registers the "duckdb" driver
+
+	"github.com/HXRIkumar/rootline/internal/kube"
 )
 
 const (
@@ -62,8 +64,12 @@ type Store struct {
 	incidents map[string]*incident
 }
 
+// MissingFile lists the tables that could not be copied in full, with the reason.
+const MissingFile = "missing.json"
+
 type incident struct {
-	db *sql.DB
+	db      *sql.DB
+	missing map[string]string
 
 	mu     sync.Mutex
 	issued map[string]Item // evidence by ID, for checking citations later
@@ -84,6 +90,18 @@ func (s *Store) Close() error {
 	}
 	s.incidents = map[string]*incident{}
 	return errors.Join(errs...)
+}
+
+// Forget closes an incident, so its files are read again the next time it is used.
+func (s *Store) Forget(name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	in, ok := s.incidents[name]
+	if !ok {
+		return nil
+	}
+	delete(s.incidents, name)
+	return in.db.Close()
 }
 
 // Incidents lists the incidents that can be investigated.
@@ -139,6 +157,11 @@ func (s *Store) open(ctx context.Context, name string) (*incident, error) {
 		}
 	}
 	in := &incident{db: db, issued: map[string]Item{}}
+	if text, err := os.ReadFile(filepath.Join(dir, MissingFile)); err == nil {
+		if err := json.Unmarshal(text, &in.missing); err != nil {
+			return nil, errors.Join(err, db.Close())
+		}
+	}
 	s.incidents[name] = in
 	return in, nil
 }
@@ -160,7 +183,7 @@ func (in *incident) result(prefix string, lines []string, total int, hint string
 	res := Result{Items: []Item{}, Total: total}
 	size := 0
 	for _, line := range lines {
-		line = clip(looksLikeID.ReplaceAllString(oneLine(line), "($1)"), maxLine)
+		line = kube.Clip(looksLikeID.ReplaceAllString(oneLine(line), "($1)"), maxLine)
 		if len(res.Items) == maxItems || size+len(line) > maxTotal {
 			break
 		}
@@ -213,16 +236,6 @@ var looksLikeID = regexp.MustCompile(`\[(E\d{6})\]`)
 var spaces = regexp.MustCompile(`\s+`)
 
 func oneLine(s string) string { return strings.TrimSpace(spaces.ReplaceAllString(s, " ")) }
-
-func clip(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	for n > 0 && !utf8.RuneStart(s[n]) {
-		n--
-	}
-	return s[:n] + "…"
-}
 
 // query runs a statement and formats each row into one fact.
 func (in *incident) query(ctx context.Context, format func(*sql.Rows) (string, error), q string, args ...any) ([]string, error) {

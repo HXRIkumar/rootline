@@ -4,8 +4,8 @@ An AI incident investigator that runs on Kubernetes. It takes in alerts, groups 
 finds the cause (not the symptoms), shows its evidence, and says so when it isn't sure. It can fix the
 problem, but only after a person approves, and the cluster itself enforces that.
 
-Status: 22 Dec 2026. The test system runs on Hari's Mac and passes its checks; no rootline service is
-built yet. *Measured* figures were measured on that Mac; *published* ones come from the linked source;
+Status: 22 Dec 2026, after the first night. Milestones 1 to 4 work, and so does most of 5. The results are in
+the [README](README.md). *Measured* figures were measured on that Mac; *published* ones come from the linked source;
 the rest are estimates.
 
 ## The question
@@ -84,16 +84,16 @@ agent). The full system ships either way, and the README says which parts earned
 
 ## Milestones
 
-| # | Build | Done when |
+| # | Build | State |
 |---|---|---|
-| 1 | Test system: shop, Prometheus, Loki, Jaeger, Chaos Mesh, Kafka, Neo4j. **Working** | `scripts/platform-up.sh` then `scripts/platform-check.sh`. Still to do: a run from an empty cluster |
-| 2 | Benchmark data: ITBench-AA and all of OpenRCA to Parquet, answers hidden, scorers, trivial baselines | One command prints the baseline table |
-| 3 | Protobuf contracts, Go toolserver (MCP + gRPC), saved-incident and live modes | Same tools answer from a file and from the cluster |
-| 4 | Investigator: hypotheses, verifier, "not sure", report schema | Development scores and measured cost per run |
-| 5 | intake, correlator, mapper, Neo4j memory, exact replay | A replayed incident gives identical inputs |
-| 6 | Operator, approval, rollback check, console, KEDA, tracing | Injected fault to approved fix, live, on video |
-| 7 | GPU work: open models, ablations, trained small model | Table of every configuration with units used |
-| 8 | Full evaluation: ITBench-AA, OpenRCA, own suite (10+ fault types x 8 runs), alert floods, log-injection attacks | README results with intervals, failure taxonomy, and where we lose |
+| 1 | Test system: shop, Prometheus, Loki, Jaeger, Chaos Mesh, Kafka, Neo4j | **Done.** Not yet tried from an empty cluster |
+| 2 | Benchmark data to Parquet, answers hidden, scorers, trivial baselines | **ITBench-AA done.** OpenRCA is converting; it has no scorer yet |
+| 3 | Protobuf contracts, Go tool server over MCP and gRPC, recorded and live | **Done** |
+| 4 | Investigator: hypotheses, verifier, "not sure", report checks, injection defence | **Done**, tuned on 12 incidents |
+| 5 | Intake, correlator, exact replay, service map in Neo4j | **Done.** Still to do: incident memory, and giving agents the map from Neo4j |
+| 6 | Operator, approval, rollback check, console, KEDA, tracing | Not started |
+| 7 | GPU work: open models, ablations, trained small model | Not started; no units used |
+| 8 | Full evaluation: held-back ITBench-AA, OpenRCA, own fault suite (10+ types x 8 runs), alert floods | Not started. Injection attacks: first set done |
 
 The voice project is separate and can start any time after milestone 4.
 
