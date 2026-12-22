@@ -1,0 +1,59 @@
+{
+ "fault": "wrong-payment-address",
+ "what": "Checkout is told to call payment on a port where nothing listens.",
+ "detected": true,
+ "detected_after": 146,
+ "incident": "inc-3e5e16b326366b78",
+ "investigated_at": "2026-12-22T13:53:50+00:00",
+ "signals": 3,
+ "freeze_seconds": 0.5,
+ "seconds": 6.0,
+ "waited": 0.0,
+ "usd": 0.001106,
+ "report": {
+  "incident": "inc-3e5e16b326366b78",
+  "sure": true,
+  "causes": [
+   {
+    "entity": "shop/Deployment/checkoutservice",
+    "fault_type": "configuration change",
+    "explanation": "The checkoutservice Deployment's PAYMENT_SERVICE_ADDR was changed from paymentservice:50051 to paymentservice:59999 just before the failure surge. Checkoutservice then timed out connecting to the payment service at port 59999, causing PlaceOrder failures that propagated to frontend requests.",
+    "started": "13:51:00",
+    "evidence": [
+     "E570585",
+     "E018967",
+     "E817587",
+     "E689862"
+    ],
+    "confidence": 0.99
+   }
+  ],
+  "not_causes": "The adservice LOG_LEVEL edit is a nearby change, but the checkout failures are directly explained by checkoutservice dialing paymentservice on the incorrect port; adservice errors were separate.",
+  "proposed_fix": "Restore shop/Deployment/checkoutservice's PAYMENT_SERVICE_ADDR to paymentservice:50051.",
+  "escalated": false,
+  "invented_evidence": [],
+  "unproven": []
+ },
+ "facts": {
+  "E018967": "checkoutservice hipstershop.PaymentService/Charge [Client] calls=24 errors=6 NEW FAILURES, first 13:51:22, surging from 13:51, error rate 0.0% -> 85.7%, p95 7.5ms -> 14405.3ms, the application says: connection error: desc = \"transport: Error while dialing: dial tcp 10.43.159.153:59999: i/o timeout\"",
+  "E570585": "edited shop/Deployment/checkoutservice between 13:42:48 and 13:51:18: spec.template.spec.containers[server].env[PAYMENT_SERVICE_ADDR].value: paymentservice:50051 => paymentservice:59999",
+  "E689862": "frontend POST [Server] calls=41 errors=6 NEW FAILURES, first 13:51:21, surging from 13:51, error rate 0.0% -> 25.0%, p95 94.2ms -> 1150.0ms",
+  "E817587": "checkoutservice hipstershop.CheckoutService/PlaceOrder [Server] calls=24 errors=6 NEW FAILURES, first 13:51:21, surging from 13:51, error rate 0.0% -> 85.7%, p95 64.8ms -> 14490.3ms, the application says: failed to charge card: could not charge the card: rpc error: code = Unavailable desc = connection error: desc = \"transport: Error while dialing: dial tcp 10.43.159.153:59999: i/o timeout\""
+ },
+ "fix": {
+  "name": "inc-3e5e16b326366b78",
+  "changes": [
+   "/spec/template/spec/containers/server/env[PAYMENT_SERVICE_ADDR].value: paymentservice:59999 => paymentservice:50051"
+  ]
+ },
+ "right": true,
+ "precision": 1.0,
+ "outcome": {
+  "appliedAt": "2026-12-22T13:53:56Z",
+  "approvedBy": "system:admin",
+  "finishedAt": "2026-12-22T13:56:01Z",
+  "message": "quiet for 2m0s",
+  "phase": "Fixed",
+  "quietSince": "2026-12-22T13:54:01Z"
+ }
+}

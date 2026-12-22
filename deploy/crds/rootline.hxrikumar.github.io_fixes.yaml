@@ -58,6 +58,10 @@ spec:
                 items:
                   type: string
                 type: array
+              changedAt:
+                description: ChangedAt is when the incident first saw the target change.
+                format: date-time
+                type: string
               changes:
                 description: Changes are worked out by code from the recorded history,
                   never written by a model.
@@ -84,6 +88,12 @@ spec:
                 type: array
               incident:
                 type: string
+              services:
+                description: Services that should answer requests again as they did
+                  before ChangedAt.
+                items:
+                  type: string
+                type: array
               target:
                 description: Target names the object to fix.
                 properties:
@@ -104,6 +114,7 @@ spec:
                 maxLength: 2000
                 type: string
             required:
+            - changedAt
             - changes
             - incident
             - target
