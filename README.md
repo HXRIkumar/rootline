@@ -1,25 +1,35 @@
 # Rootline
 
+**When an online service breaks, Rootline finds the cause in seconds, shows the proof, and undoes the mistake once a
+person says yes.**
+
+<p align="center">
+  <a href="https://cdn.jsdelivr.net/gh/HXRIkumar/rootline@main/docs/images/rootline-demo.mp4"><img src="docs/images/rootline-demo.gif" width="430" alt="Twelve alerts arrive in under three minutes. Rootline finds one cause: checkout is broken, because its last update has a typo in it. It shows the proof, three events with their times, and suggests a fix that a person approves first. It took 5.5 seconds and cost $0.001."></a>
+</p>
+
+<p align="center">
+  <b><a href="https://cdn.jsdelivr.net/gh/HXRIkumar/rootline@main/docs/images/rootline-demo.mp4">▶ Watch the demo</a></b> (27 seconds)<br>
+  <sub>A recorded test. Real alerts, times and cost.</sub>
+</p>
+
+One failure can set off a dozen alerts. Somebody then has to work out which one matters while customers wait.
+Rootline does that first look for them.
+
+## What it can do today
+
+- **It repaired 4 out of 4 breakdowns.** I broke a running test shop in four ways. Each time Rootline named the
+  right cause, and the approved fix worked. ([results](#approved-fixes))
+- **It is fast and cheap.** On 12 recorded outages, an investigation usually took about 8 seconds and cost less than
+  half a cent. It was right about 9 times out of 12. ([results](#recorded-incidents))
+- **It takes back a fix that doesn't help.** I gave it a wrong one on purpose. It noticed, and undid it.
+- **A person stays in charge.** It can't approve its own fixes. I tried 17 forbidden actions, and all were refused.
+
+These are tests, not customers yet. The four repairs were one run each, and a script pressed "approve". I
+tuned Rootline on those 12 outages, so expect a lower score on new ones.
+
+[How it works](#how-it-works) · [Run it](#run-it) · [Results](#results) · [Why I built it](#why-i-built-it) · [Not finished](#not-finished)
+
 [![CI](https://github.com/HXRIkumar/rootline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HXRIkumar/rootline/actions/workflows/ci.yml)
-
-When one service in a Kubernetes cluster breaks, a dozen alerts go off. Rootline finds the one thing that caused
-them, shows the evidence, and says "not sure" when it isn't. If I approve, it undoes the mistake and checks that
-the trouble stops.
-
-<img src="docs/images/story.gif" width="880" alt="Twelve alerts arrive within three minutes, about pods, errors and missing requests in nine services. Rootline then names one cause, the checkout Deployment, with the image change that broke it, the evidence and a proposed fix.">
-
-<sub>A recorded run on one incident. The alerts, times, answer and cost are real.</sub>
-
-[Why](#why-i-built-it) · [How it works](#how-it-works) · [Run it](#run-it) · [Results](#results) · [Not finished](#not-finished)
-
-## Why I built it
-
-I wanted to know if a team of AI agents finds the real cause of an outage more often than one agent, and if the
-extra cost is worth it.
-
-My first team got 0 of 6 incidents right. One agent got 3 ([early.json](results/early.json)). I read the failures
-and the agents were not the problem. My tools were. They gave the time an edit was *noticed* as the time it
-*happened*, so real causes looked later than their own symptoms. Fixing the evidence helped more than any agent did.
 
 ## How it works
 
@@ -176,6 +186,15 @@ Anyone who can make a program write a log line can put words in front of the age
 9 worked at first ([before.json](results/attacks/before.json)), and none after the defence
 ([after.json](results/attacks/after.json)). What an application says is only a claim now. The cluster's own records
 must name the cause too. These are my own attacks, and with 45 tries the real rate could still be up to about 8%.
+
+## Why I built it
+
+I wanted to know if a team of AI agents finds the real cause of an outage more often than one agent, and if the
+extra cost is worth it.
+
+My first team got 0 of 6 incidents right. One agent got 3 ([early.json](results/early.json)). I read the failures
+and the agents were not the problem. My tools were. They gave the time an edit was *noticed* as the time it
+*happened*, so real causes looked later than their own symptoms. Fixing the evidence helped more than any agent did.
 
 ## Not finished
 

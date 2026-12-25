@@ -1,61 +1,55 @@
-"""Draws the README's animation from a recorded run on development incident 23.
+"""Draws the README's demo, as a GIF and an MP4, from a recorded run on development incident 23.
 
-    uv run --with pillow python docs/images/story.py        (uses fonts that come with macOS)
+    uv run --with pillow python docs/images/story.py     (needs ffmpeg and the fonts in macOS)
 
-The alerts and their times come from the incident; the answer, time and cost from the saved run.
+It is drawn for a phone: tall, with big text. The first frame is the finished result, so it still
+makes sense where GIFs don't play. The alerts and their times come from the incident. The cause,
+proof, fix, time and cost come from the saved run, put in plain words.
 """
 
 import json
+import subprocess
+import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).parent
-SCALE = 2
-SIZE = (880, 500)
+SCALE = 3
+W, H = 360, 510
 BG, CARD, EDGE = "#0d1117", "#161b22", "#30363d"
-INK, SOFT, BLUE, RED, AMBER, GREEN = (
-    "#efefef",
-    "#9c9c9c",
-    "#338ced",
-    "#eb6263",
-    "#fbb315",
-    "#0aac23",
-)
+INK, SOFT, BLUE, RED, GREEN = "#ffffff", "#adb5bf", "#58a6ff", "#ff6b6b", "#3fd068"
+REDDISH = "#2d1a20"
 
+# Alert names in plain words: ReplicasMismatch, PodNotReady, PendingPods, RequestErrorRate and
+# NoRequests. "shop" is the namespace, otel-demo.
 ALERTS = [
-    ("17:55:21", "ReplicasMismatch", "checkout", AMBER),
-    ("17:55:21", "PodNotReady", "checkout", AMBER),
-    ("17:55:35", "PendingPods", "otel-demo", RED),
-    ("17:56:40", "RequestErrorRate", "frontend", AMBER),
-    ("17:57:05", "NoRequests", "checkout", AMBER),
-    ("17:57:05", "NoRequests", "email", AMBER),
-    ("17:57:05", "NoRequests", "shipping", AMBER),
-    ("17:57:05", "NoRequests", "payment", AMBER),
-    ("17:57:05", "NoRequests", "currency", AMBER),
-    ("17:58:05", "NoRequests", "accounting", AMBER),
-    ("17:58:05", "NoRequests", "quote", AMBER),
-    ("17:58:05", "NoRequests", "fraud-detection", AMBER),
+    ("17:55:21", "checkout", "copies missing"),
+    ("17:55:21", "checkout", "not ready"),
+    ("17:55:35", "shop", "stuck starting"),
+    ("17:56:40", "frontend", "errors"),
+    ("17:57:05", "checkout", "no requests"),
+    ("17:57:05", "email", "no requests"),
+    ("17:57:05", "shipping", "no requests"),
+    ("17:57:05", "payment", "no requests"),
+    ("17:57:05", "currency", "no requests"),
+    ("17:58:05", "accounting", "no requests"),
+    ("17:58:05", "quote", "no requests"),
+    ("17:58:05", "fraud-detection", "no requests"),
 ]
-STEPS = [
-    "Reading the timeline",
-    "Comparing every edited setting",
-    "Following the failing calls",
-    "Testing the explanation",
+QUESTIONS = ["What changed?", "What is failing?", "What happened first?"]
+# Each time is in a fact that the run cited.
+PROOF = [
+    ("17:54:47", "Checkout is updated", "E389284"),
+    ("17:54:59", "The new version can't start", "E293460"),
+    ("17:56:40", "The shop shows errors", "E949425"),
 ]
 
 
-def font(size: int, bold: bool = False, mono: bool = False) -> ImageFont.FreeTypeFont:
-    path = "/System/Library/Fonts/SFNSMono.ttf" if mono else "/System/Library/Fonts/SFNS.ttf"
-    f = ImageFont.truetype(path, size * SCALE)
-    f.set_variation_by_name("Bold" if bold else "Regular")
+def font(size: int, weight: str = "Regular") -> ImageFont.FreeTypeFont:
+    f = ImageFont.truetype("/System/Library/Fonts/SFNS.ttf", size * SCALE)
+    f.set_variation_by_name(weight)
     return f
-
-
-F = {
-    "title": font(15, bold=True), "body": font(13), "bold": font(13, bold=True), "small": font(12),
-    "mono": font(12, mono=True), "big": font(20, bold=True),
-}  # fmt: skip
 
 
 def recorded() -> dict:
@@ -68,119 +62,125 @@ def recorded() -> dict:
 
 class Frame:
     def __init__(self) -> None:
-        self.image = Image.new("RGB", (SIZE[0] * SCALE, SIZE[1] * SCALE), BG)
+        self.image = Image.new("RGB", (W * SCALE, H * SCALE), BG)
         self.draw = ImageDraw.Draw(self.image)
 
-    def text(
-        self, x: float, y: float, s: str, f: str = "body", color: str = INK, anchor: str = "la"
-    ) -> None:
-        self.draw.text((x * SCALE, y * SCALE), s, font=F[f], fill=color, anchor=anchor)
+    def text(self, x, y, s, size=16, color=INK, weight="Regular", anchor="ls") -> None:
+        self.draw.text((x * SCALE, y * SCALE), s, color, font(size, weight), anchor)
 
-    def box(self, x, y, w, h, fill=CARD, edge=EDGE, r=8) -> None:
-        self.draw.rounded_rectangle(
-            [x * SCALE, y * SCALE, (x + w) * SCALE, (y + h) * SCALE], r * SCALE, fill, edge, SCALE
-        )
-
-    def dot(self, x, y, color, r=4) -> None:
-        self.draw.ellipse(
-            [(x - r) * SCALE, (y - r) * SCALE, (x + r) * SCALE, (y + r) * SCALE], color
-        )
-
-    def wrap(self, s: str, width: int, f: str = "body") -> list[str]:
-        lines, line = [], ""
-        for word in s.split():
-            if self.draw.textlength(f"{line} {word}".strip(), font=F[f]) > width * SCALE:
-                lines.append(line)
-                line = word
-            else:
-                line = f"{line} {word}".strip()
-        return [*lines, line]
+    def box(self, x, y, w, h, fill=CARD, edge=EDGE, r=12, line=1) -> None:
+        corners = [x * SCALE, y * SCALE, (x + w) * SCALE, (y + h) * SCALE]
+        self.draw.rounded_rectangle(corners, r * SCALE, fill, edge, line * SCALE)
 
 
-def frame(alerts: int, steps: int, parts: int, run: dict) -> Image.Image:
-    """One picture: how many alerts, investigation steps and parts of the answer are showing."""
+def opening() -> Image.Image:
     p = Frame()
-    cause = run["report"]["causes"][0]
-    p.box(20, 20, 350, 460)
-    p.text(38, 36, "What the on-call engineer gets", "title")
-    p.text(
-        38,
-        60,
-        f"{alerts} alert{'' if alerts == 1 else 's'}" if alerts else "All quiet",
-        "small",
-        SOFT,
-    )
-    for i, (at, name, service, color) in enumerate(ALERTS[:alerts]):
-        y = 92 + i * 31
-        faded = parts > 0
-        p.dot(44, y + 8, EDGE if faded else color)
-        p.text(56, y, at, "mono", SOFT)
-        p.text(128, y, name, "bold", SOFT if faded else INK)
-        p.text(352, y, service, "body", SOFT, "ra")
-
-    p.box(390, 20, 470, 460, edge=BLUE if parts else EDGE)
-    p.text(408, 36, "What Rootline sends", "title")
-    if not parts:
-        for i, step in enumerate(STEPS[:steps]):
-            done = i < steps - 1
-            p.dot(414, 82 + i * 28, GREEN if done else BLUE)
-            p.text(428, 74 + i * 28, step, "body", SOFT if done else INK)
-        return p.image
-    p.text(408, 60, "One cause, with its evidence", "small", SOFT)
-    y = 88
-    p.text(408, y, cause["entity"].split("/", 1)[1], "big")
-    p.text(842, y + 6, f"{cause['confidence']:.0%} sure", "bold", BLUE, "ra")
-    y += 36
-    for line in p.wrap(cause["explanation"], 430):
-        p.text(408, y, line)
-        y += 19
-    if parts > 1:
-        y += 14
-        p.text(408, y, "Evidence", "bold")
-        for at, fact in (
-            ("17:54:47", "image changed to “hello-bench-arm64\\n:1.0.0”"),
-            ("17:54:49", "Kubernetes: couldn't parse image name"),
-            ("17:56:40", "frontend requests start failing"),
-        ):
-            y += 24
-            p.text(408, y, at, "mono", BLUE)
-            p.text(478, y, fact)
-        y += 24
-    if parts > 2:
-        y += 14
-        p.text(408, y, "Proposed fix", "bold")
-        y += 22
-        for line in p.wrap("Restore checkout's previous image. A person has to approve it.", 430):
-            p.text(408, y, line)
-            y += 19
-        p.text(408, 448, f"{run['seconds']:.0f} seconds, ${run['usd']:.4f}", "small", SOFT)
-        p.text(842, 448, "Recorded run, development incident", "small", SOFT, "ra")
+    p.text(24, 220, "It's 17:55.", 34, INK, "Bold")
+    p.text(24, 262, "Alarms go off at", 34, INK, "Bold")
+    p.text(24, 304, "an online shop.", 34, INK, "Bold")
     return p.image
+
+
+def alarms(n: int) -> Image.Image:
+    p = Frame()
+    p.text(16, 42, f"{n} alert{'' if n == 1 else 's'}", 30, RED, "Bold")
+    p.text(344, 42, "Which one matters?" if n == len(ALERTS) else "", 16, INK, "Semibold", "rs")
+    for i, (at, service, what) in enumerate(ALERTS[:n]):
+        y = 60 + i * 37
+        p.box(12, y, 336, 32, REDDISH, REDDISH, 8)
+        p.text(22, y + 22, at[:5], 15, SOFT)
+        p.text(70, y + 22, service, 16, INK, "Semibold")
+        p.text(338, y + 22, what, 15, RED, anchor="rs")
+    return p.image
+
+
+def answer(run: dict, questions: int = 0, parts: int = 0) -> Image.Image:
+    """The alerts on top and Rootline below: first its questions, then the parts of its answer."""
+    p = Frame()
+    p.text(16, 34, "12 alerts", 24, RED, "Bold")
+    p.text(344, 34, "in under 3 minutes", 16, SOFT, anchor="rs")
+    for i, (_, service, _) in enumerate(ALERTS):
+        x, y = 12 + i % 3 * 114, 46 + i // 3 * 29
+        p.box(x, y, 108, 25, REDDISH, REDDISH, 7)
+        p.text(x + 54, y + 17, service, 14, "#ffc9c9", anchor="ms")
+
+    p.box(12, 172, 336, 326, edge=GREEN if parts else BLUE, line=2)
+    if not parts:
+        p.text(28, 212, "Rootline investigates", 24, INK, "Bold")
+        for i, q in enumerate(QUESTIONS[:questions]):
+            p.text(28, 262 + i * 42, q, 20, INK if i == questions - 1 else SOFT)
+        return p.image
+
+    cause = run["report"]["causes"][0]
+    p.text(28, 200, "Rootline finds 1 cause", 16, GREEN, "Semibold")
+    p.text(332, 200, f"{cause['confidence']:.0%} sure", 16, GREEN, "Semibold", "rs")
+    p.text(28, 233, "Checkout is broken", 28, INK, "Bold")
+    p.text(28, 258, "The last update has a typo in it.", 17)
+    if parts > 1:
+        p.text(28, 292, "Proof", 16, BLUE, "Bold")
+        for i, (at, fact, _) in enumerate(PROOF):
+            p.text(28, 316 + i * 24, at[:5], 16, SOFT)
+            p.text(78, 316 + i * 24, fact, 17)
+    if parts > 2:
+        p.text(28, 400, "Fix", 16, BLUE, "Bold")
+        p.text(28, 424, "Correct the typo.", 17)
+        p.text(28, 448, "A person approves it first.", 17)
+        p.text(28, 482, f"{run['seconds']} seconds", 17, GREEN, "Bold")
+        p.text(332, 482, f"cost ${run['usd']:.3f}", 17, GREEN, "Bold", "rs")
+    return p.image
+
+
+def save_mp4(
+    shots: list[tuple[Image.Image, int]], path: Path, fps: int = 30, fade: int = 6
+) -> None:
+    """H.264 that phones can play, starting before it has fully loaded, with a short fade per cut."""
+    with tempfile.TemporaryDirectory() as folder:
+        lines, last, n = [], None, 0
+        for image, ms in shots:
+            steps = [Image.blend(last, image, i / fade) for i in range(1, fade)] if last else []
+            hold = ms / 1000 - len(steps) / fps
+            for picture, seconds in [*((s, 1 / fps) for s in steps), (image, hold)]:
+                picture.save(f"{folder}/{n}.png", compress_level=1)
+                lines.append(f"file '{n}.png'\nduration {seconds:.4f}")
+                n += 1
+            last = image
+        lines.append(f"file '{n - 1}.png'")
+        Path(folder, "list.txt").write_text("\n".join(lines))
+        subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-i", f"{folder}/list.txt",
+             "-vf", f"fps={fps},format=yuv420p", "-c:v", "libx264", "-crf", "18",
+             "-movflags", "+faststart", str(path)],
+            check=True,
+        )  # fmt: skip
 
 
 def main() -> None:
     run = recorded()
     assert run["report"]["causes"][0]["entity"] == "otel-demo/Deployment/checkout"
-    shots = [(frame(0, 0, 0, run), 900)]
-    shots += [(frame(n, 0, 0, run), 420 if n < 5 else 150) for n in range(1, len(ALERTS) + 1)]
-    shots[-1] = (shots[-1][0], 1200)
-    shots += [(frame(len(ALERTS), n, 0, run), 650) for n in range(1, len(STEPS) + 1)]
-    shots += [(frame(len(ALERTS), 4, n, run), ms) for n, ms in ((1, 2600), (2, 2600), (3, 5500))]
-    small = [im.resize((1320, 750), Image.LANCZOS) for im, _ in shots]
-    # One palette for the whole film, taken from a busy moment, the investigation and the answer.
-    sample = Image.new("RGB", (1320, 2250))
-    for i, n in enumerate((len(ALERTS), len(ALERTS) + 3, -1)):
-        sample.paste(small[n], (0, 750 * i))
-    palette = sample.quantize(160)
-    images = [im.quantize(palette=palette, dither=Image.Dither.NONE) for im in small]
+    assert all(at in run["facts"][fact] for at, _, fact in PROOF)
+    result = answer(run, parts=3)
+    shots = [(result, 3500), (opening(), 1800)]
+    shots += [(alarms(n), 450 if n < 5 else 180) for n in range(1, len(ALERTS))]
+    shots += [(alarms(len(ALERTS)), 1800)]
+    shots += [(answer(run, questions=n), 850) for n in range(1, len(QUESTIONS) + 1)]
+    shots += [(answer(run, parts=1), 2400), (answer(run, parts=2), 3000), (result, 4500)]
+
+    # One palette for the whole film, taken from the alerts, the investigation and the result.
+    busy = [shots[13][0], shots[16][0], result]
+    sample = Image.new("RGB", (W * SCALE, H * SCALE * 3))
+    for i, image in enumerate(busy):
+        sample.paste(image, (0, H * SCALE * i))
+    palette = sample.quantize(128)
+    images = [im.quantize(palette=palette, dither=Image.Dither.NONE) for im, _ in shots]
     images[0].save(
-        HERE / "story.gif",
+        HERE / "rootline-demo.gif",
         save_all=True,
         append_images=images[1:],
         duration=[ms for _, ms in shots],
         loop=0,
         optimize=True,
     )
+    save_mp4(shots, HERE / "rootline-demo.mp4")
 
 
 if __name__ == "__main__":
